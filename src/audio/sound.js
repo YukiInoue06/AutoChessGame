@@ -99,7 +99,7 @@ export class Sound {
     return this.mode !== SoundMode.OFF;
   }
 
-  /** 🔊 → 🔈（SEのみ）→ 🔇 と切り替える */
+  /** BGM+SE → SEのみ → 消音 と切り替える */
   cycleMode() {
     this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
     storage.set(KEY, this.mode);

@@ -1,8 +1,8 @@
 /**
- * 定跡の紋章。
+ * 画面で使うアイコン。定跡の紋章・特性のメダル・ボタンの中の小さな絵。
  *
- * どれも「金枠の板・宝石色の地・象牙色の絵」の同じ作りで、違うのは絵と地の色だけにする。
- * 板の四隅のえぐりは、ボタンやパネルの枠（plates.js）と同じ形。
+ * 紋章とメダルは「金の縁・宝石色の地・象牙色の絵」の同じ作りで、違うのは絵と地の色だけにする。
+ * 定跡は四角い板（四隅のえぐりはボタンやパネルの枠と同じ形）、特性は丸いメダルにして見分ける。
  * 絵は 48×48 の枠の中に描く。チェスのコマは 40×56 で描いたものを縮めて置く。
  */
 
@@ -34,6 +34,26 @@ const piece = (body, { x = 24, y = 24, size = 0.62 } = {}) =>
 
 /** 中心へ向けて縮める。枠にかからないようにするため */
 const fit = (body, k) => `<g transform="translate(24 24) scale(${k}) translate(-24 -24)" stroke-width="${3.4 / k}">${body}</g>`;
+
+/** 四方へとがった星 */
+const spark = (x, y, r) => {
+  const k = r * 0.16;
+  return `M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y} ${x + k} ${y + k} ${x} ${y + r} ${x - k} ${y + k} ${x - r} ${y} ${x - k} ${y - k} ${x} ${y - r}z`;
+};
+/** 五角の星 */
+const star = (x, y, r) =>
+  `M${Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const q = i % 2 ? r * 0.5 : r;
+    return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`;
+  }).join("L")}z`;
+const inlay = (d) => `<path class="emblem__inlay" d="${d}"/>`;
+const mark = (d) => `<path class="emblem__mark" d="${d}"/>`;
+const sword = (turn) =>
+  `<g transform="rotate(${turn} 24 24)">` +
+  face("M21.7 7L24 3.5 26.3 7V29.5H21.7z") + face("M22.4 33h3.2v6h-3.2z") + face("M17 29.5h14v3.6H17z") + dot(24, 41, 2.3) +
+  `</g>`;
+const SPEAKER = face("M8 18.5h7.5L25 10.5v27l-9.5-8H8z");
 
 const BASE = face("M7 45h26v6H7z");
 const PAWN = face("M20 6a8 8 0 0 1 5 14.2h3v4h-4c0 8 3 13 7 18H9c4-5 7-10 7-18h-4v-4h3A8 8 0 0 1 20 6z") + BASE;
@@ -79,27 +99,102 @@ const ART = {
     0.8,
   ),
   queen: piece(QUEEN),
+
+  // --- 特性だけで使うもの
+  pawn: piece(PAWN),
+  compass: fit(
+    dot(24, 24, 14.5) + `<circle class="emblem__cut" cx="24" cy="24" r="11.2" stroke-width="1.2"/>` +
+    mark("M32.5 15.5L27 27 21 21z") + inlay("M15.5 32.5L21 21 27 27z"),
+    0.92,
+  ),
+  orb: fit(
+    face("M14.5 32.5h19l3.5 7H11z") + dot(24, 20.5, 12.5) + inlay(spark(24, 20.5, 9)),
+    0.88,
+  ),
+  moon: fit(
+    face("M27.5 8.5A15.5 15.5 0 1 0 39 29.5 12.5 12.5 0 0 1 27.5 8.5z") + face(spark(34, 15.5, 6.5)),
+    0.88,
+  ),
+  crown: fit(
+    face("M9.5 16.5L17 22.5 24 11.5l7 11 7.5-6L35.5 32h-23z") + dot(9.5, 15.5, 2.4) + dot(24, 10, 2.6) + dot(38.5, 15.5, 2.4) +
+    face("M12.5 33h23v5.5h-23z"),
+    0.82,
+  ),
+  paw: fit(
+    face("M24 23.5c5.5 0 10 5.2 10 10 0 3.2-2.5 4.9-5.3 4.3-1.8-.4-3.1-.8-4.7-.8s-2.9.4-4.7.8C16.5 38.4 14 36.7 14 33.5c0-4.8 4.5-10 10-10z") +
+    [[11.5, 23.5, -20], [19, 14.5, -6], [29, 14.5, 6], [36.5, 23.5, 20]]
+      .map(([x, y, a]) => `<ellipse cx="${x}" cy="${y}" rx="3.5" ry="4.8" transform="rotate(${a} ${x} ${y})"/>`).join(""),
+    0.9,
+  ),
+  horns: fit(
+    face("M12 7c-5 7-3.5 13.5 3 17h18c6.5-3.5 8-10 3-17-.5 5.5-3 8.5-7 9.5H19C15 15.5 12.5 12.5 12 7z") +
+    face("M14 20h20c1.2 8.5-2.5 15.5-10 20.5C16.5 35.5 12.8 28.5 14 20z") +
+    mark("M17.5 24.5l5 3.2-4.3 1.6zM30.5 24.5l-5 3.2 4.3 1.6z") + cut("M20.5 33.5q3.5 2.5 7 0", 1.6),
+    0.82,
+  ),
+  swords: fit(sword(-45) + sword(45), 0.92),
+  wand: fit(
+    cord("M11.5 37.5L26 23", 3.4) + face(star(30, 17.5, 10.5)) + face(spark(14, 18, 4.5)),
+
+  // --- ボタンの中
+    0.88,
+  ),
+  soundAll: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12M35 12.5a16 16 0 0 1 0 23", 3),
+  soundSe: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12", 3),
+  soundOff: SPEAKER + cord("M31 19l10 10M41 19L31 29", 3),
+  pin: fit(
+    face("M22.3 29h3.4L24 41.5z") + face("M16.5 7.5h15v4.5l-2.7 1.8v7.7l6 5.5V31H13.2v-4l6-5.5v-7.7L16.5 12z"),
+    0.9,
+  ),
 };
 
-const PLATE = "M11 4.5H37A6.5 6.5 0 0 0 43.5 11V37A6.5 6.5 0 0 0 37 43.5H11A6.5 6.5 0 0 0 4.5 37V11A6.5 6.5 0 0 0 11 4.5z";
+/** 絵の塗り。上から下へ、白から金へ */
+const IVORY = (id) =>
+  `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="41"><stop stop-color="#ffffff"/><stop offset=".55" stop-color="#fff0c4"/><stop offset="1" stop-color="#f0bd62"/></linearGradient>`;
+/** 明るすぎる地は、象牙色の絵が沈むので落とす */
+const field = (color) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
+  return mix(color, "#2a1440", Math.max(0, 0.3 * r + 0.59 * g + 0.11 * b - 0.45) * 0.95);
+};
+
+/** 台の形と、その上半分のつや */
+const SHAPES = {
+  plate: [
+    "M11 4.5H37A6.5 6.5 0 0 0 43.5 11V37A6.5 6.5 0 0 0 37 43.5H11A6.5 6.5 0 0 0 4.5 37V11A6.5 6.5 0 0 0 11 4.5z",
+    "M11 4.5H37A6.5 6.5 0 0 0 43.5 11V20Q24 25 4.5 20V11A6.5 6.5 0 0 0 11 4.5z",
+  ],
+  medal: ["M24 4.5a19.5 19.5 0 1 1 0 39 19.5 19.5 0 0 1 0-39z", "M4.9 20A19.5 19.5 0 0 1 43.1 20Q24 25 4.9 20z"],
+};
 
 /**
- * 紋章の絵（SVG）。大きさは CSS の .emblem で決める。
- * @param {keyof typeof ART} name 絵の名前（core/openings.js の icon）
+ * 金の縁の付いた絵（SVG）。大きさは CSS の .emblem で決める。
+ * @param {keyof typeof ART} name 絵の名前（core/openings.js と core/traits.js の icon）
  * @param {string} color 地の色（#rrggbb）
+ * @param {"plate"|"medal"} shape 定跡は plate、特性は medal
  */
-export function emblem(name, color) {
+export function emblem(name, color, shape = "plate") {
   const id = `emblem${serial++}`;
+  const base = field(color);
+  const [board, gloss] = SHAPES[shape];
   return `<svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
     <defs>
       <linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="#fff6c8"/><stop offset=".42" stop-color="#ffd05a"/><stop offset=".6" stop-color="#d98f26"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
-      <linearGradient id="${id}f" x2="0" y2="1"><stop stop-color="${mix(color, "#ffffff", 0.22)}"/><stop offset=".5" stop-color="${mix(color, "#1a0b30", 0.12)}"/><stop offset="1" stop-color="${mix(color, "#1a0b30", 0.62)}"/></linearGradient>
-      <linearGradient id="${id}a" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="41"><stop stop-color="#ffffff"/><stop offset=".55" stop-color="#fff0c4"/><stop offset="1" stop-color="#f0bd62"/></linearGradient>
+      <linearGradient id="${id}f" x2="0" y2="1"><stop stop-color="${mix(base, "#ffffff", 0.22)}"/><stop offset=".5" stop-color="${mix(base, "#1a0b30", 0.12)}"/><stop offset="1" stop-color="${mix(base, "#1a0b30", 0.62)}"/></linearGradient>
+      ${IVORY(`${id}a`)}
     </defs>
-    <path d="${PLATE}" fill="${INK}" stroke="${INK}" stroke-width="7.5" stroke-linejoin="round"/>
-    <path d="${PLATE}" fill="url(#${id}f)"/>
-    <path d="M11 4.5H37A6.5 6.5 0 0 0 43.5 11V20Q24 25 4.5 20V11A6.5 6.5 0 0 0 11 4.5z" fill="#fff" fill-opacity=".16"/>
-    <path d="${PLATE}" fill="none" stroke="url(#${id}g)" stroke-width="3.6" stroke-linejoin="round"/>
-    <g class="emblem__art" fill="url(#${id}a)" stroke="${INK}" stroke-width="3.4" style="--field:${mix(color, "#1a0b30", 0.2)};--art:url(#${id}a)">${ART[name] ?? ART.king}</g>
+    <path d="${board}" fill="${INK}" stroke="${INK}" stroke-width="7.5" stroke-linejoin="round"/>
+    <path d="${board}" fill="url(#${id}f)"/>
+    <path d="${gloss}" fill="#fff" fill-opacity=".16"/>
+    <path d="${board}" fill="none" stroke="url(#${id}g)" stroke-width="3.6" stroke-linejoin="round"/>
+    ${art(name, id, mix(base, "#1a0b30", 0.2))}
   </svg>`;
 }
+
+/** 台のない絵だけのもの。すでに金枠のあるボタンの中や、文の途中に置く */
+export function glyph(name) {
+  const id = `emblem${serial++}`;
+  return `<svg class="glyph" viewBox="4 4 40 40" aria-hidden="true"><defs>${IVORY(`${id}a`)}</defs>${art(name, id, INK)}</svg>`;
+}
+
+const art = (name, id, inlayColor) =>
+  `<g class="emblem__art" fill="url(#${id}a)" stroke="${INK}" stroke-width="3.4" style="--field:${inlayColor};--art:url(#${id}a)">${ART[name]}</g>`;
