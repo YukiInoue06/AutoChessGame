@@ -58,10 +58,6 @@ const SPEAKER = face("M8 18.5h7.5L25 10.5v27l-9.5-8H8z");
 const BASE = face("M7 45h26v6H7z");
 const PAWN = face("M20 6a8 8 0 0 1 5 14.2h3v4h-4c0 8 3 13 7 18H9c4-5 7-10 7-18h-4v-4h3A8 8 0 0 1 20 6z") + BASE;
 const ROOK = face("M8 7h6v5h3V7h6v5h3V7h6v12l-4 4c0 8 1 13 4 19H8c3-6 4-11 4-19l-4-4z") + BASE;
-const KING = face("M18 2h4v4h4v4h-4v4c7 0 12 3 12 9 0 7-5 11-6 19H12c-1-8-6-12-6-19 0-6 5-9 12-9v-4h-4V6h4z") + BASE;
-const QUEEN =
-  face("M5 13L13 20 20 8 27 20 35 13 30 31H10z") + dot(5, 12, 3) + dot(20, 6, 3.4) + dot(35, 12, 3) +
-  face("M12 33h16c0 4 2 7 5 9H7c3-2 5-5 5-9z") + BASE;
 const BISHOP =
   dot(20, 5, 3.4) + face("M20 8c7 5 11 10 11 16 0 5-3 8-6 9H15c-3-1-6-4-6-9C9 18 13 13 20 8z") +
   face("M14 35h12c0 3 2 5 6 7H8c4-2 6-4 6-7z") + BASE + cut("M23 15l-5 8", 3.4);
@@ -81,12 +77,29 @@ const ART = {
     dot(24, 24, 14.5) + `<circle class="emblem__cut" cx="24" cy="24" r="11" stroke-width="1.4"/>` +
     `<path class="emblem__mark" d="M16 19l4 4 4-7 4 7 4-4-1.6 11H17.6z"/>`,
   bishop: piece(BISHOP),
-  king: piece(KING),
   bolt: face("M28 8L13 26.5h8.5L18 40l17-20.5h-9L30.5 8z"),
   knight: piece(KNIGHT),
+  rook: piece(ROOK),
+  heart: fit(
+    face("M24 39C13 31 8.5 25.5 8.5 19a8 8 0 0 1 15.5-3 8 8 0 0 1 15.5 3C39.5 25.5 35 31 24 39z") + cut("M14 20a3.5 3.5 0 0 1 3.5-3.5", 2.2),
+    0.92,
+  ),
+  /** 上向きの山形を2つ */
+  levelUp: fit(face("M24 8L38.5 22v7.5L24 15.5 9.5 29.5V22z") + face("M24 21L38.5 35v7.5L24 28.5 9.5 42.5V35z"), 0.84),
+  /** 追いかけ合う2本の矢印 */
+  reroll: fit(
+    cord("M12.5 21.5a12 12 0 0 1 20-6.5", 4) + face("M37.5 8.5v12h-12z") +
+      cord("M35.5 26.5a12 12 0 0 1-20 6.5", 4) + face("M10.5 39.5v-12h12z"),
+    0.94,
+  ),
+  /** 日よけの付いた屋台 */
+  stall: fit(
+    face("M13 22h22v17H13z") + mark("M17 26.5h14v7H17z") +
+      face("M13 9h22l5 11a4 4 0 0 1-8 0 4 4 0 0 1-8 0 4 4 0 0 1-8 0 4 4 0 0 1-8 0z") + cut("M20 9.5L16 20M28 9.5l4 10.5M24 9.5V20", 1.6),
+    0.92,
+  ),
   pawns: piece(PAWN, { x: 14.5, y: 23, size: 0.42 }) + piece(PAWN, { x: 33.5, y: 23, size: 0.42 }) + piece(PAWN, { x: 24, y: 26, size: 0.56 }),
   cross: face("M19 10h10v9h9v10h-9v9H19v-9h-9V19h9z") + cut("M24 15v18M15 24h18", 1.6),
-  lift: piece(ROOK, { y: 19.5, size: 0.5 }) + cord("M16.5 38.5L24 34.5 31.5 38.5", 2.6),
   bow: fit(
     cord("M14 10.5C30 11 37 18 37.5 34", 3.2) + cord("M14 10.5L37.5 34", 0.6) + cord("M12 36L31 17", 2.2) +
       face("M36.5 11.5L34.3 21 27 13.7z") + face("M9.5 33.5l5-1.5 1.5 1.5-1.5 5z"),
@@ -98,7 +111,6 @@ const ART = {
       cord("M20 28l8-8", 3.2),
     0.8,
   ),
-  queen: piece(QUEEN),
 
   // --- 特性だけで使うもの
   pawn: piece(PAWN),
