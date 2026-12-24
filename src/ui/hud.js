@@ -22,6 +22,7 @@ import {
   XP_BUY_AMOUNT,
   shopOddsFor,
 } from "../core/game.js";
+import { lettering } from "./verdict.js";
 
 const $ = (id) => document.getElementById(id);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -1430,9 +1431,7 @@ export class Hud {
   showRoundResult({ win, round, enemyName, mvp, life, income, gold, level }) {
     return new Promise((resolve) => {
       const p = this._openOverlay(`
-        <div class="result-tag ${win ? "result-tag--win" : "result-tag--lose"}">
-          ${win ? "VICTORY" : "DEFEAT"}
-        </div>
+        ${lettering(win ? "VICTORY" : "DEFEAT", win ? "win" : "lose")}
         <h2>ラウンド ${round} ${win ? "突破" : "敗北"}</h2>
         <p style="margin-top:2px">
           ${
@@ -1481,7 +1480,7 @@ export class Hud {
   showGameOver({ round, best, earned = null, points = 0 }) {
     return new Promise((resolve) => {
       const p = this._openOverlay(`
-        <div class="result-tag result-tag--lose">GAME OVER</div>
+        ${lettering("GAME OVER", "lose")}
         <h2>ラウンド ${round} で力尽きた</h2>
         <p>突破ラウンド数: <b>${round - 1}</b> ／ 自己ベスト: <b style="color:#f5c451">${best}</b></p>
         ${

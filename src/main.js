@@ -20,6 +20,7 @@ import { scoreRun } from "./core/points.js";
 import { Sound } from "./audio/sound.js";
 
 import { Hud } from "./ui/hud.js";
+import { Verdict } from "./ui/verdict.js";
 import { Loading, loadFonts } from "./ui/loading.js";
 
 const SPEEDS = [1, 1.5, 2, 3];
@@ -58,6 +59,8 @@ let elapsed = 0;
 let selectedUid = null;
 let inspectorTimer = 0;
 let busy = false; // オーバーレイ表示中などの入力ロック
+let slowMotion = false; // 決着の瞬間だけ、ゆっくり見せる
+const verdict = new Verdict();
 /** ランが終わった（ゲームオーバー）ことをホームのループへ伝える */
 let endRun = null;
 
@@ -610,19 +613,22 @@ async function onBattleEnd(winner) {
   hud.setPhase(phase);
 
   const win = winner === "player";
+  const { round } = game; // いま戦ったラウンド。勝つと applyResult で次へ進む
   sound.music(null);
-  sound.sfx(win ? "win" : "lose");
-  hud.announce(win ? "VICTORY" : "DEFEAT", win ? "good" : "danger");
   hud.log(win ? "<em>勝利!</em>" : "<em>敗北…</em>");
 
-  // 勝った側は勝どきを上げる
-  for (const v of views.values()) if (v.unit.team === winner) v.cheer();
-
-  // 決着の演出が見えるように少し待つ
-  await wait(1500);
+  // とどめの一撃をスローで見せてから、結果を出す
+  slowMotion = true;
+  await wait(450);
+  slowMotion = false;
 
   const mvp = pickMvp();
   const outcome = game.applyResult(winner);
+  // 勝った側は勝どきを上げる
+  for (const v of views.values()) if (v.unit.team === winner) v.cheer();
+  sound.sfx(win ? "win" : "lose");
+  await verdict.play({ win, round, streak: game.streak, life: game.life });
+
   const income = game.grantIncome(win);
   hud.setStats(game);
 
@@ -649,7 +655,7 @@ async function onBattleEnd(winner) {
 
   const res = await hud.showRoundResult({
     win,
-    round: win ? game.round - 1 : game.round,
+    round,
     enemyName: wave.name,
     mvp,
     life: game.life,
@@ -698,7 +704,7 @@ let last = performance.now();
 function frame(now) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const speed = phase === Phase.BATTLE ? SPEEDS[speedIndex] : 1;
+  const speed = phase === Phase.BATTLE ? SPEEDS[speedIndex] : slowMotion ? 0.3 : 1;
   const dt = realDt * speed;
   elapsed += dt;
 
