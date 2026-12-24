@@ -679,7 +679,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   border-radius: 999px;
   padding: 1px 8px;
 }
-/* いちばん長い「クイーンズ・ギャンビット」まで1行に収める */
+/* 長い名前も1行に収める */
 @media (max-width: 380px) {
   .opening__head { gap: 8px; padding-right: 10px; }
   .opening__name { font-size: 13px; }
