@@ -18,6 +18,7 @@ import { scoreRun } from "./core/points.js";
 import { Sound } from "./audio/sound.js";
 
 import { Hud } from "./ui/hud.js";
+import { Loading } from "./ui/loading.js";
 
 const SPEEDS = [1, 1.5, 2, 3];
 
@@ -32,7 +33,17 @@ const PROJECTILE_COLOR = {
   [DamageType.TRUE]: 0xffffff,
 };
 
-const stage = createStage(document.getElementById("stage"));
+const loading = new Loading(document.getElementById("loading"));
+
+/** 起動に失敗したら、読み込み中のまま止まって見えないようにエラー表示へ切り替える */
+function failLoading(err) {
+  loading.fail();
+  throw err;
+}
+
+const stage = await createStage(document.getElementById("stage"), (ratio, label) =>
+  loading.report(0.1 + ratio * 0.6, label),
+).catch(failLoading);
 const effects = new Effects(stage.fxLayer);
 const game = new Game();
 
@@ -714,18 +725,23 @@ async function boot() {
   hud.setSpeedLabel(SPEEDS[speedIndex]);
   hud.setActionBar({ visible: false });
 
+  // ホームの裏に飾るコマまで並べてから、最初の1枚を描く
+  showHomeDiorama();
+  await loading.report(0.75, "かがり火を灯しています");
+  await stage.warmUp().catch(failLoading);
+  loading.finish();
   requestAnimationFrame(frame);
 
   // ホーム → ラン → ゲームオーバー → ホーム、をずっと繰り返す
   let gained = null;
   for (;;) {
-    // ホームの裏でデモ用のコマを並べておく（前のランの盤は片付ける）
-    clearBoard();
-    showHomeDiorama();
     sound.music("calm");
     await hud.showHome({ best: game.best, points: game.points, gained });
     clearBoard();
     gained = (await runOnce()).gained;
+    // 前のランの盤を片付けて、飾りのコマに戻す
+    clearBoard();
+    showHomeDiorama();
   }
 }
 

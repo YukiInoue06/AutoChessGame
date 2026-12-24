@@ -217,7 +217,12 @@ function buildHighlights(parent) {
   return meshes;
 }
 
-export function createStage(canvas) {
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {(ratio:number, label:string) => Promise<void>} report 組み立ての進み具合（0〜1）
+ */
+export async function createStage(canvas, report) {
+  await report(0, "盤を並べています");
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -225,7 +230,9 @@ export function createStage(canvas) {
   });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCFSoftShadowMap は廃止済みで、描画時に PCFShadowMap へ切り替わる。
+  // すると warmUp で用意したシェーダーが全部作り直しになるので、最初からこちらを指定する
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
 
@@ -295,7 +302,7 @@ export function createStage(canvas) {
   const { board, tileMeshes } = buildBoard();
   scene.add(board);
 
-  const arena = buildArena();
+  const arena = await buildArena((ratio, label) => report(0.3 + ratio * 0.7, label));
   scene.add(arena.group);
 
   const highlights = buildHighlights(scene);
@@ -431,6 +438,26 @@ export function createStage(canvas) {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   resize();
 
+  /**
+   * 最初の1枚を描く準備（シェーダーのコンパイルと、テクスチャの転送）を済ませる。
+   * ここを飛ばすと、画面が出た直後に固まって見える。
+   */
+  async function warmUp() {
+    // コンパイルの完了が返らない環境でも、起動だけはできるようにする
+    const giveUp = new Promise((resolve) => setTimeout(resolve, 8000));
+    await Promise.race([renderer.compileAsync(scene, camera), giveUp]);
+    render();
+    // 1ピクセル読み戻して、GPU 側の処理が本当に終わるまで待つ
+    const gl = renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
+  function render() {
+    arena.update(performance.now() / 1000);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
   return {
     renderer,
     scene,
@@ -448,10 +475,7 @@ export function createStage(canvas) {
     highlightOne,
     clearHighlights,
     resize,
-    render: () => {
-      arena.update(performance.now() / 1000);
-      controls.update();
-      renderer.render(scene, camera);
-    },
+    warmUp,
+    render,
   };
 }

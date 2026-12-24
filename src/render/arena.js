@@ -467,15 +467,21 @@ function buildBraziers() {
 
 // -------------------------------------------------------------------- 本体
 
-/** @returns {{group: THREE.Group, update: (elapsed:number) => void}} */
-export function buildArena() {
+/**
+ * 一度に組むと画面が固まるので、部品ごとに report を待って区切る。
+ * @param {(ratio:number, label:string) => Promise<void>} report 進み具合（0〜1）
+ * @returns {Promise<{group: THREE.Group, update: (elapsed:number) => void}>}
+ */
+export async function buildArena(report) {
   const group = new THREE.Group();
+  await report(0, "砂を敷いています");
+  group.add(buildGround());
+  await report(0.4, "客席を組み上げています");
+  group.add(buildStands(), buildGate(), buildWall(), buildBanners());
+  await report(0.75, "観客を入れています");
   const crowd = buildCrowd();
   const braziers = buildBraziers();
-  group.add(
-    buildGround(), buildStands(), buildGate(), buildWall(), buildBanners(),
-    ...crowd.meshes, braziers.group,
-  );
+  group.add(...crowd.meshes, braziers.group);
   let frame = 0;
   return {
     group,
