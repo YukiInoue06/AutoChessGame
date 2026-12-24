@@ -23,6 +23,7 @@ import { Sound } from "./audio/sound.js";
 import { Hud } from "./ui/hud.js";
 import { Verdict } from "./ui/verdict.js";
 import { Loading, loadFonts } from "./ui/loading.js";
+import { installPlates } from "./ui/plates.js";
 
 const SPEEDS = [1, 1.5, 2, 3];
 
@@ -34,6 +35,7 @@ const DAMAGE_COLOR = {
 /** 近接攻撃の軌跡の色 */
 const TRAIL_COLOR = { player: 0xe4f6ff, enemy: 0xffe0c8 };
 
+installPlates();
 const loading = new Loading(document.getElementById("loading"));
 const fontsReady = loadFonts(); // 盤の組み立てと並行して読み込む
 
