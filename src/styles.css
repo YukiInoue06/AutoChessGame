@@ -1261,10 +1261,43 @@ html, body {
   --fill3: #a8404a;
   --fill4: #571420;
 }
+.lettering[data-tone="info"] {
+  --edge: #0c1838;
+  --rim: #f4f9ff;
+  --fill0: #ffffff;
+  --fill1: #b9dcff;
+  --fill2: #5f9dea;
+  --fill3: #c6e2ff;
+  --fill4: #3a6cbc;
+}
+.lettering[data-tone="danger"] {
+  --edge: #360a08;
+  --rim: #fff1d4;
+  --fill0: #fff0b8;
+  --fill1: #ffac48;
+  --fill2: #e6402a;
+  --fill3: #ff8a4c;
+  --fill4: #a31c1c;
+}
 .lettering text { font: 800 100px var(--font-display); }
 .lettering g { stroke-linejoin: round; }
 .lettering__edge { fill: var(--edge); stroke: var(--edge); stroke-width: 24px; }
 .lettering__rim { fill: var(--rim); stroke: var(--rim); stroke-width: 10px; }
+
+/* 「ラウンド 3」「BATTLE!」などの一言（hud.js の announce） */
+.announce {
+  position: fixed;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  font-size: min(12vw, 8.5vh, 68px);
+  pointer-events: none;
+  z-index: 15;
+}
+/* 縦画面は盤の上が空いているので、コマにかぶらない高さへ上げる */
+@media (max-width: 640px) {
+  .announce { top: 23%; }
+}
 
 /* ---------- 勝敗の演出（verdict.js） ---------- */
 .verdict {

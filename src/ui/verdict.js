@@ -23,7 +23,7 @@ let serial = 0;
  * 縁取りを重ねた見出し。奥から「厚み・濃い縁・明るい縁・塗り・走る光」の順に重ねる。
  * CSS の縁取りだと M や A の角がトゲのように飛び出すので、角を丸められる SVG の文字で描く。
  * 大きさは font-size で決まる（viewBox の 100 が 1em）。
- * @param {"win"|"lose"} tone
+ * @param {"win"|"lose"|"info"|"danger"} tone 配色（styles.css）
  */
 export function lettering(text, tone) {
   measure.font = `800 100px ${getComputedStyle(document.documentElement).getPropertyValue("--font-display")}`;

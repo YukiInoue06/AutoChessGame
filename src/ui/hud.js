@@ -90,21 +90,7 @@ export class Hud {
     });
 
     this._announceEl = document.createElement("div");
-    Object.assign(this._announceEl.style, {
-      position: "fixed",
-      left: "50%",
-      top: "34%",
-      transform: "translate(-50%, -50%)",
-      fontSize: "clamp(30px, 6vw, 62px)",
-      fontFamily: "var(--font-display)",
-      fontWeight: "800",
-      letterSpacing: "0.06em",
-      pointerEvents: "none",
-      opacity: "0",
-      textShadow: "0 6px 30px rgba(0,0,0,0.75)",
-      zIndex: "15",
-      whiteSpace: "nowrap",
-    });
+    this._announceEl.className = "announce";
     document.body.appendChild(this._announceEl);
     this._setupTraitPopover();
     this._setupUnitSheet();
@@ -638,21 +624,23 @@ export class Hud {
     this.el.logList.replaceChildren();
   }
 
+  /**
+   * 画面の真ん中に一言を出す。1.4秒で消える。
+   * @param {"info"|"danger"} tone
+   */
   announce(text, tone = "info") {
-    const el = this._announceEl;
-    const color =
-      tone === "danger" ? "#ff7a7a" : tone === "good" ? "#7ef2a8" : "#ffffff";
-    el.textContent = text;
-    el.style.color = color;
-    el.animate(
+    this._announceEl.innerHTML = lettering(text, tone);
+    const word = this._announceEl.firstElementChild;
+    // 加減速は区間ごとに付ける。全体に付けると、出てすぐ透けはじめてしまう
+    word.animate(
       [
-        { opacity: 0, transform: "translate(-50%,-50%) scale(1.35)" },
-        { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.22 },
-        { opacity: 1, transform: "translate(-50%,-50%) scale(1)", offset: 0.7 },
-        { opacity: 0, transform: "translate(-50%,-58%) scale(0.96)" },
+        { opacity: 0, transform: "scale(1.5)", easing: "cubic-bezier(.2,.8,.3,1)" },
+        { opacity: 1, transform: "scale(1)", offset: 0.18 },
+        { opacity: 1, transform: "scale(1)", offset: 0.74, easing: "ease-in" },
+        { opacity: 0, transform: "translateY(-0.2em) scale(0.96)" },
       ],
-      { duration: 1400, easing: "cubic-bezier(.2,.9,.3,1)" },
-    );
+      { duration: 1400, fill: "forwards" },
+    ).onfinish = () => word.remove();
   }
 
   // -------------------------------------------------------------- インスペクタ
