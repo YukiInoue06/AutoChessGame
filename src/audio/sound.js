@@ -263,15 +263,31 @@ export class Sound {
         this._tone(t + 0.42, hz(A - 12), { type: "sine", dur: 0.4, gain: 0.4, to: 45 });
         break;
 
+      // 勝敗の演出（ui/verdict.js）に合わせる。0.6秒後に光がはじけ、1.05秒後に文字が光る
       case "win":
         [A, C + 1, E, A + 12].forEach((n, i) =>
-          this._tone(t + i * 0.1, hz(n + 12), { type: "triangle", dur: 0.5, gain: 0.2 }),
+          this._tone(t + 0.14 + i * 0.12, hz(n + 12), { type: "triangle", dur: 0.4, gain: 0.18 }),
+        );
+        // はじける瞬間に、太鼓と和音
+        this._tone(t + 0.6, 130, { type: "sine", dur: 0.55, gain: 0.45, to: 48 });
+        this._hit(t + 0.6, { dur: 0.5, gain: 0.12, freq: 5200 });
+        [A, C + 1, E, A + 12].forEach((n) =>
+          this._tone(t + 0.6, hz(n + 12), { type: "triangle", dur: 1.3, gain: 0.13, attack: 0.02 }),
+        );
+        [E + 24, A + 36, C + 37].forEach((n, i) =>
+          this._tone(t + 1.1 + i * 0.09, hz(n), { type: "sine", dur: 0.4, gain: 0.07 }),
         );
         break;
 
+      // 0.35秒ごろに文字が落ち、0.9秒後にキングが倒れる
       case "lose":
         [E, D, C, A].forEach((n, i) =>
-          this._tone(t + i * 0.12, hz(n), { type: "triangle", dur: 0.4, gain: 0.18 }),
+          this._tone(t + 0.1 + i * 0.16, hz(n), { type: "triangle", dur: 0.5, gain: 0.17 }),
+        );
+        this._tone(t + 0.88, 95, { type: "sine", dur: 0.7, gain: 0.5, to: 34 });
+        this._hit(t + 0.88, { dur: 0.22, gain: 0.3, freq: 420, type: "lowpass" });
+        [A - 12, C - 12].forEach((n) =>
+          this._tone(t + 0.9, hz(n), { type: "triangle", dur: 1.2, gain: 0.12, attack: 0.03 }),
         );
         break;
 
