@@ -1,5 +1,5 @@
 /**
- * 定跡。
+ * 作戦。名前はチェスの定跡（オープニング）から取っている。
  *
  * ラン開始時と、決められたラウンドの区切りでひとつずつ選ぶ。
  * 選んだものは積み上がり、そのラン中ずっと効き続ける。
@@ -23,7 +23,7 @@
  * traitBonus … 特性の種類数に下駄をはかせる（{ mage: 1 } なら術士を1種多く数える）
  */
 
-/** 定跡を選べるラウンド。1 はラン開始時 */
+/** 作戦を選べるラウンド。1 はラン開始時 */
 export const OPENING_ROUNDS = [1, 6, 12, 18];
 /** 1回に提示する候補の数 */
 export const OPENING_CHOICES = 3;
@@ -47,7 +47,7 @@ export const OPENINGS = [
     color: "#e0862a",
     name: "クイーンズ・ギャンビット",
     en: "Queen's Gambit",
-    desc: "駒を捨てて先手を取る。目先に賭ける定跡。",
+    desc: "駒を捨てて先手を取る。目先に賭ける。",
     mods: { gold: 16, income: -1 },
     effects: ["ゴールド +16", "毎ラウンドの収入 -1G"],
   },
@@ -57,7 +57,7 @@ export const OPENINGS = [
     color: "#3a8af0",
     name: "ルイ・ロペス",
     en: "Ruy López",
-    desc: "ビショップを軸に組み立てる、最古の定跡のひとつ。",
+    desc: "ビショップを軸に組み立てる、王道の作戦。",
     mods: {},
     units: ["bishop"],
     traitBonus: { mage: 1 },
@@ -170,7 +170,7 @@ export const OPENING_BY_ID = Object.fromEntries(OPENINGS.map((o) => [o.id, o]));
 /**
  * 候補をランダムに引く。すでに選んだものは出さない。
  * @param {number} n
- * @param {{id:string}[]} taken すでに選んだ定跡
+ * @param {{id:string}[]} taken すでに選んだ作戦
  */
 export function drawOpenings(n = OPENING_CHOICES, taken = []) {
   const used = new Set(taken.map((o) => o.id));
@@ -182,5 +182,5 @@ export function drawOpenings(n = OPENING_CHOICES, taken = []) {
   return out;
 }
 
-/** そのラウンドが定跡を選べる区切りか */
+/** そのラウンドが作戦を選べる区切りか */
 export const isOpeningRound = (round) => OPENING_ROUNDS.includes(round);

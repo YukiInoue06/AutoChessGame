@@ -238,11 +238,11 @@ function buildBattle() {
 }
 
 /**
- * 定跡を1つ選ばせる。
+ * 作戦を1つ選ばせる。
  * ラン開始時と、区切りのラウンド（openings.js の OPENING_ROUNDS）で呼ぶ。
  */
 async function pickOpening({ first = false } = {}) {
-  // いまの編成と発動中の特性を渡す。噛み合う定跡を選べるようにするため
+  // いまの編成と発動中の特性を渡す。噛み合う作戦を選べるようにするため
   const squad = game.squad;
   const chosen = await hud.showOpeningSelect({
     first,
@@ -266,7 +266,7 @@ async function enterPrep() {
   phase = Phase.PREP;
   game.phase = Phase.PREP;
 
-  // 区切りのラウンドに来ていたら、盤を組む前に定跡を1つ足す
+  // 区切りのラウンドに来ていたら、盤を組む前に作戦を1つ足す
   let added = null;
   if (game.needsOpening) {
     busy = true;
@@ -280,7 +280,7 @@ async function enterPrep() {
   hud.setPhase(phase);
   hud.clearLog();
   // ログは clearLog のあとに出す（先に出すと消えてしまう）
-  if (added) hud.log(`<em>定跡</em> — <b class="ally">${added.name}</b> を選んだ`);
+  if (added) hud.log(`<em>作戦</em> — <b class="ally">${added.name}</b> を選んだ`);
   refreshPrepUI();
   placement.setActive(true);
   hud.announce(`ラウンド ${game.round}`, "info");
@@ -692,7 +692,7 @@ async function startNewRun() {
   hud.setActionBar({ visible: false });
   placement.setActive(false);
 
-  // 開幕の定跡を選ぶ。開始値そのものが変わるので、盤を組む前に決める
+  // 開幕の作戦を選ぶ。開始値そのものが変わるので、盤を組む前に決める
   await pickOpening({ first: true });
 
   wave = game.buildEnemyWave();

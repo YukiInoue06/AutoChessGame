@@ -156,7 +156,7 @@ export class Game {
     this.xp = 0;
     this.phase = Phase.SELECT;
     this._nextId = 1;
-    /** 選んだ定跡。区切りごとに増えていく */
+    /** 選んだ作戦。区切りごとに増えていく */
     this.openings = [];
     /** ラン全体で使える候補の引き直し回数 */
     this.openingRerolls = OPENING_REROLLS;
@@ -178,10 +178,10 @@ export class Game {
     this.rollShop();
   }
 
-  // ------------------------------------------------------- 定跡
+  // ------------------------------------------------------- 作戦
 
   /**
-   * 定跡を1つ取る。ラン開始時と、区切りのラウンドで呼ぶ。
+   * 作戦を1つ取る。ラン開始時と、区切りのラウンドで呼ぶ。
    * 一度きりの効果（ゴールド・ライフ・レベル・ユニット）はその場で反映し、
    * ずっと効くものは openings に貯めてゲッターから合算して読む。
    */
@@ -221,12 +221,12 @@ export class Game {
     return { ok: true, choices: this.drawOpeningChoices(), left: this.openingRerolls };
   }
 
-  /** 選んだ定跡の mods を合算する */
+  /** 選んだ作戦の mods を合算する */
   _openingSum(key) {
     return this.openings.reduce((a, o) => a + (o.mods?.[key] ?? 0), 0);
   }
 
-  /** 特性の種類数にかかる下駄（選んだ定跡ぶんの合計） */
+  /** 特性の種類数にかかる下駄（選んだ作戦ぶんの合計） */
   get traitBonus() {
     const out = {};
     for (const o of this.openings) {
@@ -667,7 +667,7 @@ export class Game {
     // ペース（1勝で1体）に合わせて遅らせておく。
     const star = this.round >= 22 ? 3 : this.round >= 13 ? 2 : 1;
     if (star > 1) power /= Math.pow(1.35, star - 1); // ★の跳ね上がりを一部相殺
-    power *= this.enemyPowerMul; // 定跡で相手を弱められる
+    power *= this.enemyPowerMul; // 作戦で相手を弱められる
 
     const cols = [3, 4, 2, 5, 1, 6, 0, 7];
     let rangedI = 0;

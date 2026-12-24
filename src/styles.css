@@ -76,7 +76,6 @@ html, body {
  * この2つなら、その間もブラウザ側で動き続ける。
  */
 .loading {
-  --floor: 33%; /* 床の高さ */
   position: fixed;
   inset: 0;
   z-index: 60; /* どの画面よりも上 */
@@ -85,57 +84,66 @@ html, body {
   align-items: center;
   padding: max(13vh, 60px) 24px max(7.5vh, 24px);
   text-align: center;
-  background: linear-gradient(#21144f, #5b2673 24%, #b5427a 44%, #f0705f 57%, #ffb765 67%);
+  background: #5b2673;
   transition: opacity 0.45s ease;
 }
 .loading[data-state="done"] { opacity: 0; pointer-events: none; }
 .loading__defs { position: absolute; width: 0; height: 0; }
 
-.loading__scene { position: absolute; inset: 0; overflow: hidden; }
-.loading__scene > * { position: absolute; }
-/* 城の後ろから差す光 */
-.loading__rays {
+/* 夕空と城の舞台。作戦を選ぶ画面の背景にも使う（.overlay[data-view="plan"]） */
+.scenery {
+  --floor: 33%; /* 床の高さ */
+  --castle: 43vh;
+  --sun: 60%; /* 光の出どころの高さ */
+  position: absolute;
   inset: 0;
-  background: repeating-conic-gradient(from 1deg at 50% 60%, rgba(255, 214, 140, 0.26) 0 7deg, transparent 9deg 18deg, rgba(255, 214, 140, 0.26) 20deg);
-  -webkit-mask: radial-gradient(circle at 50% 60%, #000, transparent 62vh);
-  mask: radial-gradient(circle at 50% 60%, #000, transparent 62vh);
+  overflow: hidden;
+  background: linear-gradient(#21144f, #5b2673 24%, #b5427a 44%, #f0705f 57%, #ffb765 67%);
 }
-.loading__cloud { width: 30vh; animation: loadingDrift 7s ease-in-out infinite alternate; }
-.loading__cloud--left { right: calc(50% + 11vh); top: 33vh; }
-.loading__cloud--right { left: calc(50% + 14vh); top: 27vh; width: 26vh; animation-direction: alternate-reverse; }
-@keyframes loadingDrift { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
-.loading__castle {
+.scenery > * { position: absolute; }
+/* 城の後ろから差す光 */
+.scenery__rays {
+  inset: 0;
+  background: repeating-conic-gradient(from 1deg at 50% var(--sun), rgba(255, 214, 140, 0.26) 0 7deg, transparent 9deg 18deg, rgba(255, 214, 140, 0.26) 20deg);
+  -webkit-mask: radial-gradient(circle at 50% var(--sun), #000, transparent 62vh);
+  mask: radial-gradient(circle at 50% var(--sun), #000, transparent 62vh);
+}
+.scenery__cloud { width: 30vh; animation: sceneryDrift 7s ease-in-out infinite alternate; }
+.scenery__cloud--left { right: calc(50% + 11vh); top: 33vh; }
+.scenery__cloud--right { left: calc(50% + 14vh); top: 27vh; width: 26vh; animation-direction: alternate-reverse; }
+@keyframes sceneryDrift { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+.scenery__castle {
   left: 50%;
   bottom: var(--floor);
-  height: 43vh;
+  height: var(--castle);
   aspect-ratio: 1000 / 1010;
   transform: translateX(-50%);
 }
 /* 両脇にそびえる巨大な駒。城の側から日が当たる。縦画面では外へ出る */
-.loading__giant { bottom: calc(var(--floor) + 6vh); height: 54vh; }
-.loading__giant--left { right: calc(50% + 34vh); }
-.loading__giant--right { left: calc(50% + 34vh); transform: scaleX(-1); }
-.loading__haze {
+.scenery__giant { bottom: calc(var(--floor) + 6vh); height: 54vh; }
+.scenery__giant--left { right: calc(50% + 34vh); }
+.scenery__giant--right { left: calc(50% + 34vh); transform: scaleX(-1); }
+.scenery__haze {
   inset: auto 0 var(--floor);
   height: 26vh;
   background: linear-gradient(rgba(255, 170, 110, 0), rgba(255, 176, 112, 0.9));
 }
 /* 舞台の階段。縁は金 */
-.loading__steps {
+.scenery__steps {
   inset: auto 0 var(--floor);
   height: 8vh;
   background: linear-gradient(#ffdc94 0 3px, #b56d80 3px 50%, #ffdc94 50% calc(50% + 3px), #935577 calc(50% + 3px));
 }
-.loading__floor { inset: auto 0 0; height: var(--floor); overflow: hidden; background: #4a2a5c; }
-.loading__floor svg { position: absolute; left: 50%; height: 100%; aspect-ratio: 12; transform: translateX(-50%); fill: #b99f97; }
-.loading__floor::after {
+.scenery__floor { inset: auto 0 0; height: var(--floor); overflow: hidden; background: #4a2a5c; }
+.scenery__floor svg { position: absolute; left: 50%; height: 100%; aspect-ratio: 12; transform: translateX(-50%); fill: #b99f97; }
+.scenery__floor::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(rgba(38, 14, 52, 0.12), rgba(30, 11, 44, 0.84) 88%);
 }
 
-.loading > :not(.loading__scene, .loading__defs) { position: relative; }
+.loading > :not(.scenery, .loading__defs) { position: relative; }
 .loading__words {
   display: grid;
   justify-items: center;
@@ -243,7 +251,7 @@ html, body {
 .loading[data-state="error"] .loading__pieces span::before { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading__cloud, .loading__pieces svg, .loading__pieces span::before, .loading__track::after { animation: none; }
+  .scenery__cloud, .loading__pieces svg, .loading__pieces span::before, .loading__track::after { animation: none; }
 }
 
 /* HUD はクリックを透過させ、子要素だけ受け取る */
@@ -352,7 +360,7 @@ html, body {
 .gauge--rng { --fill: #c4b0ff, #7f5cf0 50%, #4a30b0; }
 .gauge__fill[data-max="true"] { --fill: #fff0a8, #f0b038 50%, #b06a14; }
 
-/* レベルの数字。定跡の紋章と同じ板に載せる */
+/* レベルの数字。作戦の紋章と同じ板に載せる */
 .levelbadge {
   flex: none;
   display: grid;
@@ -588,7 +596,7 @@ html, body {
 .result-hint { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
 
 /* ---------- 兵舎（共通パーツ） ---------- */
-/* ---------- オープニング（開幕定跡） ---------- */
+/* ---------- オープニング（作戦） ---------- */
 .openingtag {
   align-self: center;
   display: inline-flex;
@@ -615,12 +623,12 @@ html, body {
   gap: 12px;
   margin-top: 18px;
 }
-/* 定跡を選ぶときは1列に積んで、既定はたたんでおく */
+/* 作戦を選ぶときは1列に積んで、既定はたたんでおく */
 .openings--pick { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
 
 /*
- * 定跡のカード。紋章と名前だけの姿から、選ぶと説明と効果が開く。
- * ふだんは鈍い金の線、選ぶとボタンと同じ明るい金枠になり、地に定跡の色が差す。
+ * 作戦のカード。紋章と名前だけの姿から、選ぶと説明と効果が開く。
+ * ふだんは鈍い金の線、選ぶとボタンと同じ明るい金枠になり、地に作戦の色が差す。
  */
 .opening {
   position: relative;
@@ -737,7 +745,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .overlay__actions--pick .btn { flex: 1 1 auto; }
 .overlay__actions--pick .btn--primary { flex: 2 1 auto; padding: 12px 18px; font-size: 15px; }
 
-/* --- いまの編成と特性（定跡を選ぶ判断材料） --- */
+/* --- いまの編成と特性（作戦を選ぶ判断材料） --- */
 .pickstate {
   margin-top: 12px;
   padding: 10px 12px;
@@ -1350,6 +1358,34 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   animation: fadeIn 0.3s ease;
 }
 .overlay[hidden] { display: none; }
+
+/*
+ * 作戦を選ぶ画面。タイトル画面と地続きに見えるよう、同じ夕空の舞台を背景に敷く。
+ * パネルが真ん中を覆うので、床を下げて城を大きくし、上に塔、下に床をのぞかせる。
+ */
+.overlay > .scenery { display: none; }
+.overlay[data-view="plan"] {
+  background: #0e0714; /* ホームの暗転と同じ色から、舞台が浮かび上がる */
+  backdrop-filter: none;
+  animation: none;
+}
+.overlay[data-view="plan"] > .scenery {
+  --floor: 19%;
+  --castle: 72vh;
+  --sun: 44%;
+  display: block;
+  z-index: -1;
+  animation: fadeIn 0.5s ease;
+}
+.overlay[data-view="plan"] .scenery__cloud--left { top: 13vh; }
+.overlay[data-view="plan"] .scenery__cloud--right { top: 6vh; }
+/* 縁を落として、パネルへ目を集める */
+.overlay[data-view="plan"] > .scenery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, transparent 45%, rgba(24, 8, 44, 0.5));
+}
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .overlay__panel {
@@ -1399,6 +1435,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 }
 @media (max-width: 380px) {
   .overlay h2 { font-size: 24px; } /* 右の添え書きまで1行に収める */
+  .overlay[data-view="plan"] h2 { font-size: 22px; }
 }
 /* 小見出し。小さな菱形で始まり、金の線が右端まで続く */
 .overlay h3 {
@@ -1723,6 +1760,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   background: linear-gradient(180deg, rgba(20, 8, 40, 0.42), transparent 20%, transparent 74%, rgba(24, 8, 36, 0.82));
   backdrop-filter: none;
 }
+.overlay[data-view="plan"] .overlay__panel { width: min(760px, 95vw); }
 .overlay[data-view="home"] .overlay__panel {
   width: 100%;
   max-height: none;
@@ -2361,14 +2399,14 @@ kbd {
   .topbar { flex-wrap: wrap; gap: 8px; }
   .topbar__slot { padding: 6px 10px; flex: 1 1 auto; justify-content: center; }
   .topbar__slot--right { flex: 0 0 auto; }
-  /* 定跡名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
+  /* 作戦名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
   .openingtag__name { display: none; }
   .openingtag { margin-left: 0; padding: 3px 0 3px 6px; }
   .openingtag .emblem { width: 20px; height: 20px; }
   /* 2つ目からは重ねて、4つそろっても1行に収める */
   .openingtag .emblem + .emblem { margin-left: -5px; }
   /*
-   * ライフ5・ゴールド3桁・定跡4つの終盤でも、360px 幅で1行に収める。
+   * ライフ5・ゴールド3桁・作戦4つの終盤でも、360px 幅で1行に収める。
    * 数字の幅に合わせて伸び縮みさせ、見出しは折り返させない。
    */
   .topbar__slot:not(.topbar__slot--right) { gap: 5px; padding: 6px 8px; justify-content: space-between; }
@@ -2435,7 +2473,7 @@ kbd {
   .overlay h3 { margin: 18px 0 8px; font-size: 12px; }
 }
 
-/* 選んだ定跡の一覧（押せないカードとして並べる） */
+/* 選んだ作戦の一覧（押せないカードとして並べる） */
 .openings--taken { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 
 /* ---------- 見出しの書体を使うところ ---------- */
