@@ -100,6 +100,8 @@ export class Hud {
     document.body.appendChild(this._announceEl);
     this._setupTraitPopover();
     this._setupUnitSheet();
+    // 上の帯の絵。index.html には名前だけを書いてある
+    for (const el of document.querySelectorAll("[data-glyph]")) el.outerHTML = glyph(el.dataset.glyph);
     // 作戦を選ぶ画面の背景。ローディングの舞台の絵を、消える前に写しておく
     const scenery = document.querySelector("#loading .scenery");
     if (scenery) this.el.overlay.prepend(scenery.cloneNode(true));
@@ -394,8 +396,10 @@ export class Hud {
 
   setStats(game) {
     this.el.round.textContent = game.round;
-    this.el.life.textContent = "♥".repeat(Math.max(0, game.life)) || "0";
+    this.el.life.innerHTML = hearts(game.life) || "0";
+    this.el.life.setAttribute("aria-label", Math.max(0, game.life));
     this.el.streak.textContent = game.streak;
+    this.el.streak.parentElement.dataset.none = game.streak ? "false" : "true";
     this.el.gold.textContent = game.gold;
     this.el.level.textContent = game.level;
     const need = game.xpToNext;
@@ -1078,7 +1082,7 @@ export class Hud {
               <span class="shop__caret" aria-hidden="true"></span>
               <span class="gauge"><span class="gauge__fill" id="shopXpBar"></span></span>
             </button>
-            <span class="shop__wallet"><b id="shopGold">0</b>G</span>
+            <span class="shop__wallet">${glyph("coin")}<b id="shopGold">0</b>G</span>
             <div class="shop__odds" id="shopOdds" hidden></div>
           </div>
           <div class="shop__buttons">
@@ -1416,7 +1420,7 @@ export class Hud {
           ${
             win
               ? `<b>${enemyName}</b> を退けた。${mvp ? `MVP は <b style="color:#5ad2ff">${mvp.name}</b>（${mvp.damage} ダメージ）。` : ""}`
-              : `<b>${enemyName}</b> に敗れた。残りライフ <b style="color:#ff6b6b">${"♥".repeat(life)}</b>`
+              : `<b>${enemyName}</b> に敗れた。残りライフ <span role="img" aria-label="${life}">${hearts(life)}</span>`
           }
         </p>
         <p class="income">
@@ -1424,7 +1428,7 @@ export class Hud {
           <span class="income__break">
             （基本 ${income.base}${income.win ? ` ／ 勝利 +${income.win}` : ""}${income.streak ? ` ／ 連勝 +${income.streak}` : ""}）
           </span>
-          → 所持 <b style="color:#f5c451">${gold}G</b>
+          → 所持 ${glyph("coin")} <b style="color:#f5c451">${gold}G</b>
         </p>
         <p class="income income--xp">
           経験値 <b>+${income.xp}</b>
@@ -1498,6 +1502,9 @@ export class Hud {
     });
   }
 }
+
+/** 残りライフのハート */
+const hearts = (n) => Array.from({ length: Math.max(0, n) }, () => glyph("heart")).join("");
 
 /** 予約のピン。予約した枠は赤く灯る */
 const pin = (on) => emblem("pin", on ? "#d8344e" : "#4c4678");

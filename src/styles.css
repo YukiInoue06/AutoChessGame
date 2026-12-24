@@ -28,6 +28,7 @@
 }
 
 :root {
+  --ink-edge: 0 0 2px #1c0c24, 0 1px 1px #1c0c24, 0 -1px 1px #1c0c24, 1px 0 1px #1c0c24, -1px 0 1px #1c0c24;
   --bg: #0a0d16;
   --panel: rgba(15, 20, 34, 0.82);
   --panel-solid: #121728;
@@ -314,19 +315,41 @@ html, body {
   min-width: 62px;
   line-height: 1.1;
 }
-.stat + .stat { border-left: 1px solid var(--line); padding-left: 12px; }
+/* 仕切りは、上下の薄れる金の線 */
+.stat + .stat,
+.openingtag {
+  border: 0 solid transparent;
+  border-left-width: 1px;
+  border-image: linear-gradient(transparent, #c0924c 30% 70%, transparent) 1;
+}
+.stat + .stat { padding-left: 12px; }
 .stat__label {
   font-size: 10px;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: #ecd096;
 }
+/* 絵と数字。数字の縁取りはレベルの板と同じ */
 .stat__value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  /* レベルの板と高さをそろえる */
+  position: relative;
+  top: 2px;
+  color: #fffbe8;
+  text-shadow: var(--ink-edge);
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.stat__value--life { color: var(--enemy); }
-.stat__value--gold { color: var(--gold); }
+.stat__value .glyph { flex: none; width: 19px; height: 19px; margin: 0; }
+.stat__value > span { position: relative; top: 1px; }
+.stat__value--life { gap: 0; }
+.stat__value--life .glyph + .glyph { margin-left: -2px; }
+.stat__value--gold { color: #ffdf85; }
+/* 連勝していないあいだは、火を落とす */
+.stat__value[data-none="true"] .glyph { filter: grayscale(1) brightness(0.75); opacity: 0.7; }
 
 /*
  * バー。経験値もカードの能力も、ローディングのバーと同じ形と塗りにする。
@@ -372,7 +395,7 @@ html, body {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: #fffbe8;
-  text-shadow: 0 0 2px #1c0c24, 0 1px 1px #1c0c24, 0 -1px 1px #1c0c24, 1px 0 1px #1c0c24, -1px 0 1px #1c0c24;
+  text-shadow: var(--ink-edge);
 }
 .stat__level { display: flex; align-items: center; gap: 4px; }
 /* 上の見出しにかからないよう、はみ出すぶんは下へ逃がす */
@@ -604,8 +627,6 @@ html, body {
   gap: 5px;
   margin-left: 4px;
   padding: 3px 9px;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
   font-size: 11px;
   font-weight: 700;
   color: #ecd096;
@@ -799,10 +820,13 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .shop__wallet {
   flex: none;
   font-size: 13px;
-  color: var(--gold);
+  color: #ffdf85;
+  text-shadow: var(--ink-edge);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.shop__wallet b { font-size: 20px; font-weight: 800; }
+.shop__wallet .glyph { width: 20px; height: 20px; margin: -6px 4px 0 0; }
+.shop__wallet b { margin-right: 1px; font-size: 20px; font-weight: 800; }
 .shop__empty {
   grid-column: 1 / -1;
   margin: 0;
@@ -2401,23 +2425,25 @@ kbd {
   .topbar__slot--right { flex: 0 0 auto; }
   /* 作戦名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
   .openingtag__name { display: none; }
-  .openingtag { margin-left: 0; padding: 3px 0 3px 6px; }
+  .openingtag { margin-left: 0; padding: 3px 0 3px 4px; }
   .openingtag .emblem { width: 20px; height: 20px; }
   /* 2つ目からは重ねて、4つそろっても1行に収める */
-  .openingtag .emblem + .emblem { margin-left: -5px; }
+  .openingtag .emblem + .emblem { margin-left: -6px; }
   /*
    * ライフ5・ゴールド3桁・作戦4つの終盤でも、360px 幅で1行に収める。
    * 数字の幅に合わせて伸び縮みさせ、見出しは折り返させない。
    */
-  .topbar__slot:not(.topbar__slot--right) { gap: 5px; padding: 6px 8px; justify-content: space-between; }
+  .topbar__slot:not(.topbar__slot--right) { gap: 3px; padding: 6px 8px; justify-content: space-between; }
   .stat { min-width: 30px; }
-  .stat + .stat { padding-left: 5px; }
+  .stat + .stat { padding-left: 3px; }
   .stat__label { letter-spacing: 0; white-space: nowrap; }
-  .stat__value--life { letter-spacing: -0.08em; }
-  .stat__value { font-size: 16px; }
+  .stat__value { gap: 2px; height: 18px; font-size: 16px; }
+  .stat__value .glyph { width: 14px; height: 14px; }
+  /* ハートは少し重ねて並べる */
+  .stat__value--life .glyph + .glyph { margin-left: -5px; }
   .stat__level { gap: 2px; }
   .stat__level .levelbadge { width: 22px; height: 22px; margin-bottom: -5px; font-size: 13px; }
-  .stat__level .gauge { --tall: 9px; width: 30px; }
+  .stat__level .gauge { --tall: 9px; width: 26px; }
   .btn--ghost { --cap: 11px; padding: 5px 9px; font-size: 12px; }
   .overlay__actions { justify-content: stretch; }
   .overlay__actions .btn { flex: 1 1 auto; }
@@ -2471,6 +2497,12 @@ kbd {
   .shop__odds { gap: 4px 8px; font-size: 10px; }
   .shop__buttons .btn { flex: 1 1 0; }
   .overlay h3 { margin: 18px 0 8px; font-size: 12px; }
+}
+/* ラウンドと所持金が3桁でも、360px 幅に収める */
+@media (max-width: 380px) {
+  .stat__value--life .glyph + .glyph { margin-left: -6px; }
+  .stat__level .gauge { width: 22px; }
+  .openingtag .emblem + .emblem { margin-left: -8px; }
 }
 
 /* 選んだ作戦の一覧（押せないカードとして並べる） */
