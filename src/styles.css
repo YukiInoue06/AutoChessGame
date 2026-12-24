@@ -673,10 +673,11 @@ html, body {
   color: #ff9d9d;
 }
 /* ---------- 予約（この枠だけリロードで残す） ---------- */
+/* 左上には絵柄があるので、値段の左隣に置く */
 .card__keep {
   position: absolute;
   top: 7px;
-  left: 7px;
+  right: 46px;
   width: 24px;
   height: 24px;
   display: grid;
@@ -1601,7 +1602,8 @@ kbd {
   /* 「雇う ◯G」「売却 ◯G」に金額が出るので、コストバッジは重複 */
   .card__cost { display: none; }
   .card--sold { min-height: 96px; }
-  .card__keep { top: 5px; left: 5px; width: 21px; height: 21px; font-size: 11px; }
+  /* 縦画面は絵柄が中央で、値段も出ない。空いている左上へ */
+  .card__keep { top: 5px; left: 5px; right: auto; width: 21px; height: 21px; font-size: 11px; }
 
   /* レベルと抽選確率は縦に積む（横並びだと文字が折り返して読めない） */
   .shop__bar { grid-template-columns: 1fr; gap: 12px; }
