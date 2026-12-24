@@ -770,6 +770,8 @@ html, body {
   flex-direction: column;
 }
 .traits[hidden] { display: none; }
+.traits__empty { padding: 5px 8px; font-size: 12px; color: var(--muted); }
+.btn[aria-expanded="true"] { background: rgba(90, 210, 255, 0.2); border-color: var(--ally); }
 .traits__title {
   font-size: 10px;
   letter-spacing: 0.18em;
@@ -1451,10 +1453,13 @@ kbd {
   /*
    * 縦画面ではインスペクタが盤の手前半分と控え列を丸ごと覆っていて、
    * コマを選んだ瞬間に「置きたいマス」が隠れてしまっていた。
-   * 盤の上（特性チップの下）へ移して、置き場所を塞がないようにする。
+   * 盤の上（トップバーのすぐ下）へ移して、置き場所を塞がないようにする。
+   * 特性を開いているあいだは、そのチップの下まで下げる。
    */
+  .traits { top: 122px; }
+  .leftrail:has(.traits:not([hidden])) { top: 170px; }
   .leftrail {
-    top: 204px;
+    top: 122px;
     bottom: auto;
     max-height: none;
     justify-content: flex-start;

@@ -66,6 +66,7 @@
 
       <div class="topbar__slot topbar__slot--right">
         <button class="btn btn--ghost" id="btnSpeed" title="バトル速度">▶ 1.0x</button>
+        <button class="btn btn--ghost" id="btnTraits" title="特性の一覧を表示 / 非表示" aria-expanded="false" aria-controls="traits">特性</button>
         <button class="btn btn--ghost" id="btnSound" title="音">🔊</button>
         <button class="btn btn--ghost" id="btnHelp" title="遊びかた">?</button>
       </div>
@@ -88,7 +89,7 @@
       <ul class="log__list" id="logList"></ul>
     </section>
 
-    <!-- 左レール: 特性（組み合わせバフ）と、選択中ユニットの詳細 -->
+    <!-- 左レール: 特性（既定は非表示。上部の「特性」ボタンで開く）と、選択中ユニットの詳細 -->
     <div class="leftrail">
       <section class="traits" id="traits" hidden>
         <div class="traits__title">特性</div>
