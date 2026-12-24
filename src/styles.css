@@ -614,9 +614,11 @@ html, body {
 /* 操作ボタンを持つカードは、それ自体はクリック対象にしない */
 .card--static { cursor: default; }
 .card--static:hover { transform: none; background: rgba(255, 255, 255, 0.05); }
-/* ただし品揃えは予約ボタンを内側に持つだけで、カード本体は押せる */
-.roster--shop .card--static { cursor: pointer; }
-.roster--shop .card--static:hover { background: rgba(255, 255, 255, 0.1); }
+/* ただしショップのカードは、本体を押すと詳細や購入になる */
+.roster--shop .card--static,
+.roster--owned .card--static { cursor: pointer; }
+.roster--shop .card--static:hover,
+.roster--owned .card--static:hover { background: rgba(255, 255, 255, 0.1); }
 .card__actions {
   display: flex;
   gap: 6px;
@@ -929,15 +931,54 @@ html, body {
   inset: 0;
   z-index: 42; /* オーバーレイ(20)とトースト(30)より上 */
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(4, 6, 12, 0.62);
-  backdrop-filter: blur(3px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  /* 3Dの表示中は盤の描画を休ませるので、後ろが透けない色にする */
+  background:
+    radial-gradient(
+      75% 42% at 50% 30%,
+      color-mix(in srgb, var(--rarity, #5a6a90) 38%, #131a30),
+      transparent
+    ),
+    #0a0e1b;
   animation: fadeIn 0.18s ease;
 }
 .sheetback[hidden] { display: none; }
 
+/* 上半分の3D。シートの残りを全部使い、背の低い画面でも姿が見える高さは残す */
+.showcase {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 36vh;
+  width: 100%;
+  cursor: grab;
+  touch-action: none; /* スワイプを画面のスクロールに取られないように */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.showcase:active { cursor: grabbing; }
+.showcase[hidden] { display: none; }
+.showcase__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.showcase__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(4, 6, 12, 0.5);
+  font-size: 11px;
+  color: #c3cee4;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.showcase[data-touched="true"] .showcase__hint { opacity: 0; }
+
 .unitsheet {
+  position: relative;
+  flex: 0 1 auto;
   width: min(460px, 100%);
   max-height: 86vh;
   overflow-y: auto;

@@ -35,9 +35,12 @@ export class Hud {
     onEnemyInfo = () => {},
     onBenchToggle = () => {},
     sound = null,
+    showcase = null,
   }) {
     /** @type {import("../audio/sound.js").Sound|null} */
     this.sound = sound;
+    /** @type {import("../render/showcase.js").Showcase|null} 詳細に出す3Dの舞台 */
+    this.showcase = showcase;
     this.el = {
       round: $("statRound"),
       life: $("statLife"),
@@ -127,13 +130,17 @@ export class Hud {
     const sheet = document.createElement("div");
     sheet.className = "unitsheet";
     sheet.id = "unitSheet";
+    // 上に3Dの姿、下に数値
+    if (this.showcase) back.appendChild(this.showcase.el);
     back.appendChild(sheet);
     document.body.appendChild(back);
     this._sheetBack = back;
     this._sheet = sheet;
 
     back.addEventListener("click", (ev) => {
-      if (ev.target === back) this.closeUnitSheet();
+      // シートの外をタップしたら閉じる。キャラクターを回すスワイプでは閉じない
+      const outside = !sheet.contains(ev.target);
+      if (outside && !this.showcase?.swiped) this.closeUnitSheet();
     });
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && !back.hidden && this._pop.hidden) {
@@ -146,10 +153,11 @@ export class Hud {
   closeUnitSheet() {
     this._sheetBack.hidden = true;
     this._sheet.replaceChildren();
+    this.showcase?.hide();
   }
 
   /**
-   * ユニット1体の詳細（ステータス・スキル・特性）を下から出す。
+   * ユニット1体の詳細を出す。上に3Dの姿、下にステータス・スキル・特性。
    * 狭い画面ではカードに乗せきれない情報をここへ寄せている。
    *
    * @param {string} typeId
@@ -174,7 +182,7 @@ export class Hud {
     // 相手のコマは買えるものではないので、値札は出さない
     const foe = place === "敵";
 
-    this._sheet.style.setProperty("--rarity", rar.color);
+    this._sheetBack.style.setProperty("--rarity", rar.color);
     this._sheet.dataset.rarity = rar.id;
     this._sheet.innerHTML = `
       <div class="unitsheet__head">
@@ -226,6 +234,11 @@ export class Hud {
     bar.appendChild(close);
 
     this._sheetBack.hidden = false;
+    this.showcase?.show(typeId, {
+      team: foe ? "enemy" : "player",
+      name: t.name,
+      color: rar.color,
+    });
   }
 
   // ------------------------------------------------------------ 特性の詳細
@@ -983,6 +996,7 @@ export class Hud {
         <li>コマは<b>マスのどこを叩いても</b>掴めます。細いコマを正確に突く必要はありません</li>
         <li>コマを選ぶと下に<b>「◯◯ を控えへ」</b>ボタンが出ます。控え列を狙わなくても入れ替えられます</li>
         <li><b>クリック</b> — コマの詳細（ステータス・スキル）を表示。<b>相手のコマも見られます</b></li>
+        <li><b>詳細画面のキャラクター</b> — スワイプ（ドラッグ）で回して見られます</li>
         <li><b>「次の相手は ◯◯」</b> — 押すと相手の編成と、相手側で発動している特性が出ます</li>
         <li><b>ホイール / 2本指ピンチ</b> — ズーム（盤の向きは固定です）</li>
         <li><kbd>Space</kbd> — バトル開始 / 速度切替</li>
@@ -1247,7 +1261,6 @@ export class Hud {
 
         // 所持ユニット
         if (card.dataset.entryId !== undefined) {
-          if (!this.isNarrow) return; // 横画面はカード内のボタンから
           const entry = game.byId(Number(card.dataset.entryId));
           if (!entry) return;
           this.showUnitSheet(entry.typeId, {
