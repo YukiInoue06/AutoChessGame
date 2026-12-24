@@ -24,6 +24,7 @@ const MIME = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
 };
 
 const server = http.createServer((req, res) => {

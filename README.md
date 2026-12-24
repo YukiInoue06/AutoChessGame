@@ -246,6 +246,14 @@ PCでは左のパネルに名前と効果まで、スマホでは盤の上にア
 
 石や砂の模様も画像ファイルを使わず、canvas で描いています（`src/render/arena.js`）。
 
+## 書体
+
+- **見出し・ボタン・名前・数字** — しっぽり明朝 B1。英大文字だけ Cinzel
+- **説明文と小さい文字** — Zen角ゴシック New
+
+画面で使う文字だけを抜き出して同梱しています（合計約340KB）。文言に新しい漢字を足したら
+`scripts/subset-fonts.py` を実行し直してください。忘れても、その文字だけ端末の書体で表示されます。
+
 ## 音
 
 **音源ファイルは持たず、WebAudio でその場で合成しています。**
@@ -359,7 +367,9 @@ src/
   ui/hud.js           DOM の UI（ヘッダー・ログ・各種オーバーレイ）
   ui/loading.js       起動時のローディング画面（進み具合・失敗時の表示）
 scripts/serve.js      依存なしの静的サーバ
+scripts/subset-fonts.py  同梱の書体を、画面で使う文字だけに絞って作り直す
 vendor/three/         Three.js r185（MIT）
+vendor/fonts/         書体（Cinzel / しっぽり明朝 B1 / Zen角ゴシック New。SIL OFL 1.1）
 ```
 
 戦闘ロジック（`core/`）は描画をまったく参照しません。
@@ -369,3 +379,4 @@ vendor/three/         Three.js r185（MIT）
 ## ライセンス
 
 同梱の Three.js は MIT ライセンスです（`vendor/three/LICENSE`）。
+同梱の書体は SIL Open Font License 1.1 です（`vendor/fonts/OFL.txt`）。

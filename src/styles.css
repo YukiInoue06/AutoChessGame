@@ -1,3 +1,32 @@
+/*
+ * 書体。画面で使う文字だけを抜き出して同梱している（scripts/subset-fonts.py）。
+ * Cinzel は英大文字だけ。数字の 1 が I に見えるので、数字は明朝の側で出す。
+ */
+@font-face {
+  font-family: "Cinzel";
+  font-weight: 800;
+  font-display: swap;
+  src: url("../vendor/fonts/cinzel-800.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Shippori Mincho B1";
+  font-weight: 800;
+  font-display: swap;
+  src: url("../vendor/fonts/shippori-mincho-b1-800.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../vendor/fonts/zen-kaku-gothic-new-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Kaku Gothic New";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../vendor/fonts/zen-kaku-gothic-new-700.woff2") format("woff2");
+}
+
 :root {
   --bg: #0a0d16;
   --panel: rgba(15, 20, 34, 0.82);
@@ -11,7 +40,10 @@
   --ok: #6ee7a0;
   --radius: 14px;
   --shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
-  --font: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui,
+  /* 見出し・ボタン・名前・数字 */
+  --font-display: Cinzel, "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  /* 説明文と小さい文字 */
+  --font: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui,
     -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -245,7 +277,7 @@ html, body {
   transform: translateY(24px);
   pointer-events: none;
 }
-.actionbar__hint { font-size: 13px; color: var(--muted); max-width: 46ch; }
+.actionbar__hint { font-size: 13px; color: var(--muted); max-width: 36em; }
 /* ヒントの中の押せるところ（相手の編成を開く） */
 .hintbtn {
   font: inherit;
@@ -1508,9 +1540,17 @@ kbd {
   .topbar__slot--right { flex: 0 0 auto; }
   /* 定跡名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
   .openingtag__name { display: none; }
-  .openingtag { padding: 3px 6px; }
-  .stat { min-width: 40px; }
-  .stat + .stat { padding-left: 10px; }
+  .openingtag { margin-left: 0; padding: 3px 0 3px 6px; }
+  .openingtag__icon { font-size: 12px; letter-spacing: 0; }
+  /*
+   * ライフ5・ゴールド3桁・定跡4つの終盤でも、360px 幅で1行に収める。
+   * 数字の幅に合わせて伸び縮みさせ、見出しは折り返させない。
+   */
+  .topbar__slot:not(.topbar__slot--right) { gap: 5px; padding: 6px 8px; justify-content: space-between; }
+  .stat { min-width: 30px; }
+  .stat + .stat { padding-left: 5px; }
+  .stat__label { letter-spacing: 0; white-space: nowrap; }
+  .stat__value--life { letter-spacing: -0.08em; }
   .stat__value { font-size: 16px; }
   .btn--ghost { padding: 6px 9px; font-size: 12px; }
   .overlay__panel { border-radius: 18px; }
@@ -1575,3 +1615,31 @@ kbd {
 .opening--static { cursor: default; }
 .opening--static:hover { transform: none; border-color: var(--line); background: rgba(255, 255, 255, 0.05); }
 .opening--static .opening__effects { margin-top: 9px; padding-top: 9px; }
+
+/* ---------- 見出しの書体を使うところ ---------- */
+/* 明朝は小さいと線が痩せて読みにくいので、11px 以下の文字には使わない */
+.title,
+.overlay h2,
+.overlay h3,
+.btn,
+.stat__value,
+.opening__name,
+.card__name,
+.trait__name,
+.trait__count,
+.inspector__name,
+.inspector__skillName,
+.unitsheet__name,
+.traitpop__name,
+.home__statValue,
+.home__statGain,
+.earn__total,
+.shop__wallet b {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+/* 見出しの中に添える小さい文字は、本文の書体に戻す */
+.btn__sub,
+.trait__tier {
+  font-family: var(--font);
+}

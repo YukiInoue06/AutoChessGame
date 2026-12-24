@@ -22,9 +22,10 @@
 - `npm start` で http://localhost:5173/ に起動する（ビルド不要）
 - PC（1280×800）と**スマホ縦（390×844）**で、起動 → 購入 → 配置 → 戦闘開始まで動かし、コンソールのエラーがないことを見る
 - スマホの横向きは対応しない
+- 画面の文言に新しい漢字を足したら、先に `scripts/subset-fonts.py` で同梱の書体を作り直す（手順はファイルの先頭）
 
 ## プレイ用ページ
 
 Claude のアーティファクト「AUTO CHESS ARENA — 5v5 オートチェス」です。新しく作らず、同じページを更新します。
 
-`src/main.js` を esbuild で1つにまとめ（`three` と `three/addons` は `vendor/three/` を指す）、`src/styles.css` と `index.html` の中身と合わせて1枚の HTML にします。更新する前に、できた HTML でも動作確認をします。
+`src/main.js` を esbuild で1つにまとめ（`three` と `three/addons` は `vendor/three/` を指す）、`src/styles.css` と `index.html` の中身と合わせて1枚の HTML にします。CSS が参照する `vendor/fonts/` の書体は、data URI で埋め込みます。更新する前に、できた HTML でも動作確認をします。

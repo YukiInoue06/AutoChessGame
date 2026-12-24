@@ -18,7 +18,7 @@ import { scoreRun } from "./core/points.js";
 import { Sound } from "./audio/sound.js";
 
 import { Hud } from "./ui/hud.js";
-import { Loading } from "./ui/loading.js";
+import { Loading, loadFonts } from "./ui/loading.js";
 
 const SPEEDS = [1, 1.5, 2, 3];
 
@@ -34,6 +34,7 @@ const PROJECTILE_COLOR = {
 };
 
 const loading = new Loading(document.getElementById("loading"));
+const fontsReady = loadFonts(); // 盤の組み立てと並行して読み込む
 
 /** 起動に失敗したら、読み込み中のまま止まって見えないようにエラー表示へ切り替える */
 function failLoading(err) {
@@ -729,6 +730,7 @@ async function boot() {
   showHomeDiorama();
   await loading.report(0.75, "かがり火を灯しています");
   await stage.warmUp().catch(failLoading);
+  await fontsReady;
   loading.finish();
   requestAnimationFrame(frame);
 
