@@ -214,45 +214,71 @@ html, body {
 .xpbar__fill[data-max="true"] { background: var(--gold); }
 
 /* ---------- ボタン ---------- */
-.btn {
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
+/*
+ * 金枠の銘板。絵は plates.js が作り、--wide-色 と --small-色 に入れる。
+ * 色ごとに --up（ふだん）と --down（押している間）を選び、--cap で端の幅を決める。
+ * 枠と厚みは絵の側にあり、透明な border はその場所を空けるためのもの。
+ */
+.btn,
+.cardbtn,
+.hintbtn {
+  --up: var(--wide-purple);
+  --down: var(--wide-purple-down);
+  --slice: 20%;
+  --cap: 20px;
+  border: solid transparent;
+  border-width: 1px 1px 4px;
+  border-image: var(--up) 0 var(--slice) fill / 0 var(--cap) stretch;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.06);
-  padding: 9px 16px;
+  background: #4a2c78; /* 絵の用意ができるまでと、作れなかったときの姿 */
+  color: #fff6e0;
+  text-shadow: 0 1px 1px rgba(24, 8, 40, 0.9), 0 0 3px rgba(24, 8, 40, 0.75);
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
 }
-.btn:hover { background: rgba(255, 255, 255, 0.13); transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-.btn--ghost { padding: 8px 12px; font-variant-numeric: tabular-nums; }
+/* 押している間の絵は、大きさ0の背景として先に読み込んでおく。はじめて押したときに枠が消えないように */
+:root[data-plates] :is(.btn, .cardbtn, .hintbtn) { background: var(--down) 0 0 / 0 0 no-repeat; }
+/* 押すと表が沈む。文字も一緒に下げ、大きさは変えない */
+:is(.btn, .cardbtn, .hintbtn):active:not(:disabled) {
+  border-width: 4px 1px 1px;
+  border-image-source: var(--down);
+}
+:is(.btn, .cardbtn, .hintbtn):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+:is(.btn, .cardbtn, .hintbtn):disabled { filter: grayscale(0.75) brightness(0.72); opacity: 0.6; cursor: not-allowed; }
+@media (hover: hover) {
+  :is(.btn, .cardbtn, .hintbtn):hover:not(:disabled) { filter: brightness(1.14); }
+}
+
+.btn {
+  font-size: 14px;
+  padding: 8px 20px;
+}
 .btn--primary {
-  background: linear-gradient(135deg, #3aa7ff, #7d5cff);
-  border-color: transparent;
-  padding: 12px 34px;
-  font-size: 16px;
+  --up: var(--wide-blue);
+  --down: var(--wide-blue-down);
+  --cap: 24px;
+  padding: 11px 34px;
+  font-size: 17px;
   letter-spacing: 0.06em;
-  box-shadow: 0 10px 28px rgba(72, 122, 255, 0.4);
 }
-.btn--primary:hover { box-shadow: 0 14px 34px rgba(72, 122, 255, 0.55); }
-.btn--gold {
-  background: linear-gradient(135deg, #f5c451, #f08a3c);
-  border-color: transparent;
-  color: #2a1c05;
-}
+.btn--gold { --up: var(--wide-amber); --down: var(--wide-amber-down); }
+.btn--sell { --up: var(--wide-red); --down: var(--wide-red-down); }
 /* 選んでいるコマを控え/盤へ動かす。控え列は細くて狙いにくいので用意した導線 */
-.btn--bench {
-  border-color: rgba(110, 231, 208, 0.45);
-  background: rgba(110, 231, 208, 0.14);
-  color: #a9f0e2;
-}
-.btn--bench:hover { background: rgba(110, 231, 208, 0.26); }
+.btn--bench { --up: var(--wide-teal); --down: var(--wide-teal-down); }
 .btn--bench[hidden] { display: none; }
+/* 上の帯の小さなボタン。開いている間は明るい色にする */
+.btn--ghost {
+  --up: var(--small-night);
+  --down: var(--small-night-down);
+  --slice: 18%;
+  --cap: 12px;
+  border-width: 1px 1px 3px;
+  padding: 7px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.btn--ghost:active:not(:disabled) { border-width: 3px 1px 1px; }
+.btn--ghost[aria-expanded="true"] { --up: var(--small-blue); --down: var(--small-blue-down); }
 
 /* ---------- 下部アクションバー ---------- */
 .actionbar {
@@ -280,18 +306,16 @@ html, body {
 .actionbar__hint { font-size: 13px; color: var(--muted); max-width: 36em; }
 /* ヒントの中の押せるところ（相手の編成を開く） */
 .hintbtn {
+  --up: var(--small-red);
+  --down: var(--small-red-down);
+  --slice: 18%;
+  --cap: 9px;
+  border-width: 1px 1px 3px;
   font: inherit;
   font-weight: 700;
-  color: var(--enemy);
-  background: rgba(255, 107, 107, 0.1);
-  border: 1px solid rgba(255, 107, 107, 0.35);
-  border-radius: 7px;
-  padding: 1px 8px;
-  cursor: pointer;
-  transition: background 0.14s ease;
+  padding: 2px 11px;
 }
-.hintbtn:hover { background: rgba(255, 107, 107, 0.22); }
-.hintbtn:focus-visible { outline: 2px solid var(--enemy); outline-offset: 2px; }
+.hintbtn:active:not(:disabled) { border-width: 3px 1px 1px; }
 
 /* ---------- トースト（一瞬だけ出る通知） ---------- */
 .toast {
@@ -364,12 +388,15 @@ html, body {
 .odds b { color: var(--gold); margin-right: 2px; }
 .odds--zero { opacity: 0.35; }
 .shop__buttons { display: flex; gap: 8px; }
+/* 2行ぶんの文字が、枠の内側の細い線にかからないように詰める */
+.shop__buttons .btn { padding-block: 10px 13px; line-height: 1.25; }
 .btn__sub {
   display: block;
   font-size: 10px;
   font-weight: 600;
-  opacity: 0.75;
+  opacity: 0.92;
   letter-spacing: 0;
+  line-height: 1.2;
 }
 
 /* 売り切れた枠 */
@@ -634,33 +661,20 @@ html, body {
   border-top: 1px solid var(--line);
 }
 .cardbtn {
+  --up: var(--small-purple);
+  --down: var(--small-purple-down);
+  --slice: 18%;
+  --cap: 11px;
+  border-width: 1px 1px 3px;
   flex: 1 1 0;
   font-family: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  border-radius: 7px;
   padding: 5px 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.14s ease;
 }
-.cardbtn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
-.cardbtn:disabled { opacity: 0.35; cursor: not-allowed; }
-.cardbtn--gold {
-  color: var(--gold);
-  border-color: rgba(245, 196, 81, 0.4);
-  background: rgba(245, 196, 81, 0.12);
-}
-.cardbtn--gold:hover:not(:disabled) { background: rgba(245, 196, 81, 0.24); }
-.cardbtn--sell {
-  color: #ff9d9d;
-  border-color: rgba(255, 107, 107, 0.35);
-  background: rgba(255, 107, 107, 0.1);
-}
-.cardbtn--sell:hover:not(:disabled) { background: rgba(255, 107, 107, 0.2); }
+.cardbtn:active:not(:disabled) { border-width: 3px 1px 1px; }
+.cardbtn--buy { --up: var(--small-blue); --down: var(--small-blue-down); }
+.cardbtn--sell { --up: var(--small-red); --down: var(--small-red-down); }
 
 /* コスト・売却額・配置のバッジ */
 .card__cost {
@@ -813,7 +827,6 @@ html, body {
 }
 .traits[hidden] { display: none; }
 .traits__empty { padding: 5px 8px; font-size: 12px; color: var(--muted); }
-.btn[aria-expanded="true"] { background: rgba(90, 210, 255, 0.2); border-color: var(--ally); }
 .traits__title {
   font-size: 10px;
   letter-spacing: 0.18em;
@@ -1069,13 +1082,6 @@ html, body {
 }
 .unitsheet__actions .btn { flex: 1 1 0; padding: 12px 10px; }
 .unitsheet__actions .btn--primary { flex: 2 1 0; font-size: 15px; padding: 12px 10px; }
-.btn--sell {
-  color: #ff9d9d;
-  border-color: rgba(255, 107, 107, 0.4);
-  background: rgba(255, 107, 107, 0.12);
-}
-.btn--sell:hover { background: rgba(255, 107, 107, 0.22); }
-
 /* ---------- 特性の詳細ポップオーバー ---------- */
 .traitpop {
   position: fixed;
@@ -2194,7 +2200,7 @@ kbd {
   .stat__label { letter-spacing: 0; white-space: nowrap; }
   .stat__value--life { letter-spacing: -0.08em; }
   .stat__value { font-size: 16px; }
-  .btn--ghost { padding: 6px 9px; font-size: 12px; }
+  .btn--ghost { --cap: 11px; padding: 5px 9px; font-size: 12px; }
   .overlay__panel { border-radius: 18px; }
   .overlay__actions { justify-content: stretch; }
   .overlay__actions .btn { flex: 1 1 auto; }
@@ -2219,13 +2225,7 @@ kbd {
 
   /* 「雇う」はカードの中に出す。本体タップは詳細シート */
   .card__actions { margin-top: 5px; padding-top: 0; border-top: none; }
-  .cardbtn { padding: 6px 3px; font-size: 10px; }
-  .cardbtn--buy {
-    color: #cfe3ff;
-    border-color: rgba(90, 160, 255, 0.45);
-    background: rgba(90, 140, 255, 0.18);
-  }
-  .cardbtn--buy:hover:not(:disabled) { background: rgba(90, 140, 255, 0.3); }
+  .cardbtn { padding: 5px 3px; }
   /* 買えないカードでも詳細は見たいので、クリックは殺さず薄くするだけ */
   .card[data-disabled="true"] { opacity: 0.6; pointer-events: auto; }
 
