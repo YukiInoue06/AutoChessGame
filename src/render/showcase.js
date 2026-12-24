@@ -105,6 +105,7 @@ export class Showcase {
     if (!this.renderer) return;
     this.canvas.setAttribute("aria-label", `${name}の3Dモデル`);
     this._place(typeId, team);
+    this.motion.smile(1.5);
     this.fit = measure(this.motion.model);
     this.stand.scale.setScalar(Math.min(0.62, Math.max(0.42, this.fit.radius * 0.85)));
     this.rim.material.color.set(color);

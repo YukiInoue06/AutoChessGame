@@ -151,7 +151,7 @@ const HOLD = new THREE.Matrix4().makeRotationX(Math.PI / 2);
 export class Sculpt {
   /**
    * @param {Record<string, {parent: string|null, at: number[]}>} rig
-   * @param {(color: number|string) => {color: THREE.Color, glow?: number}} paint 色に陣営の味付けをする
+   * @param {(color: number|{mine:number, foe:number}) => THREE.Color} paint 色に陣営の味付けをする
    */
   constructor(rig, paint) {
     this.rig = rig;
@@ -164,18 +164,27 @@ export class Sculpt {
    * @param {THREE.BufferGeometry} geo
    * @param {string|{from:string, to:string, weight:(x:number,y:number,z:number)=>number}} bone
    *   2本の骨を渡すと、その間でしなる（弓の弦・マント・尻尾）
-   * @param {number|string} color
+   * @param {number|{mine:number, foe:number}} color 後者は、味方と敵で別の色にするとき
    * @param {number[]} at
-   * @param {{rot?:number[], scale?:number|number[], glow?:number, line?:boolean}} opts
+   * @param {{rot?:number[], scale?:number|number[], glow?:number, line?:boolean,
+   *          fade?:{to:number|object, weight:(x:number,y:number,z:number)=>number}}} opts
+   *   fade は色のぼかし。weight が 0 なら color、1 なら to の色になる（位置は部品を置く前のもの）
    */
-  add(geo, bone, color, at = [0, 0, 0], { rot, scale = 1, glow = 0, line = true } = {}, pre = null) {
+  add(geo, bone, color, at = [0, 0, 0], { rot, scale = 1, glow = 0, line = true, fade = null } = {}, pre = null) {
+    let blend = null;
+    if (fade) {
+      const p = geo.attributes.position;
+      blend = Float32Array.from({ length: p.count }, (_, i) =>
+        Math.min(1, Math.max(0, fade.weight(p.getX(i), p.getY(i), p.getZ(i)))),
+      );
+    }
     const m = new THREE.Matrix4().compose(
       V3(at),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot ?? [0, 0, 0]))),
       Array.isArray(scale) ? V3(scale) : new THREE.Vector3(scale, scale, scale),
     );
     geo.applyMatrix4(pre ? m.premultiply(pre) : m);
-    this.parts.push({ geo, bone, color, glow, line });
+    this.parts.push({ geo, bone, color, glow, line, blend, fadeTo: fade?.to });
     return this;
   }
 
@@ -201,10 +210,12 @@ export class Sculpt {
     const lineIndex = [];
     let v = 0;
 
-    for (const { geo, bone, color: raw, glow, line } of this.parts) {
+    const tint = new THREE.Color();
+    for (const { geo, bone, color: raw, glow, line, blend, fadeTo } of this.parts) {
       const pos = geo.attributes.position;
       const nor = geo.attributes.normal;
-      const { color: c, glow: g = glow } = this.paint(raw);
+      const c = this.paint(raw);
+      const c2 = blend ? this.paint(fadeTo) : c;
       const from = typeof bone === "string" ? bone : bone.from;
       const a = this.names.indexOf(from);
       const b = typeof bone === "string" ? a : this.names.indexOf(bone.to);
@@ -233,7 +244,8 @@ export class Sculpt {
         const s = sums.get(keys[i]);
         const len = Math.hypot(...s);
         hull.set(len > 1e-3 ? s.map((n) => n / len) : [nor.getX(i), nor.getY(i), nor.getZ(i)], j * 3);
-        color.set([c.r, c.g, c.b, g], j * 4);
+        tint.lerpColors(c, c2, blend ? blend[i] : 0);
+        color.set([tint.r, tint.g, tint.b, glow], j * 4);
         const w = a === b ? 0 : Math.min(1, Math.max(0, bone.weight(x, y, z)));
         skinIndex.set([a, b, 0, 0], j * 4);
         skinWeight.set([1 - w, w, 0, 0], j * 4);
