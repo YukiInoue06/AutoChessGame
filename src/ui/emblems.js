@@ -147,10 +147,14 @@ const ART = {
   swords: fit(sword(-45) + sword(45), 0.92),
   wand: fit(
     cord("M11.5 37.5L26 23", 3.4) + face(star(30, 17.5, 10.5)) + face(spark(14, 18, 4.5)),
-
-  // --- ボタンの中
     0.88,
   ),
+
+  // --- 上の帯とボタンの中
+  flag: face("M16.5 9.5c7-3.5 12.5 3 22 0-2.5 4.5-2.5 9.5 0 14-9.5 3-15-3.5-22 0z") + face("M12.5 7h4v34h-4z"),
+  flame:
+    face("M25 5.5c1.5 7.5 12.5 11.5 12.5 22.5a13.5 13.5 0 0 1-27 0c0-5.5 3-9 5.5-12.5 1 3.5 2.3 5 4.5 6C20.5 15.5 22 10 25 5.5z") +
+    `<path fill="#ffeaa0" stroke="none" d="M24.5 23c1 4 5.5 5.5 5.5 10.3a6 6 0 0 1-12 0c0-4.3 4-6 6.5-10.3z"/>`,
   soundAll: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12M35 12.5a16 16 0 0 1 0 23", 3),
   soundSe: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12", 3),
   soundOff: SPEAKER + cord("M31 19l10 10M41 19L31 29", 3),
@@ -160,9 +164,17 @@ const ART = {
   ),
 };
 
-/** 絵の塗り。上から下へ、白から金へ */
-const IVORY = (id) =>
-  `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="41"><stop stop-color="#ffffff"/><stop offset=".55" stop-color="#fff0c4"/><stop offset="1" stop-color="#f0bd62"/></linearGradient>`;
+/** 絵の塗り。ふつうは上から下へ、白から金へ */
+const IVORY = ["#ffffff", "#fff0c4", "#f0bd62"];
+/** 台なしで置くときだけ、色を付ける絵 */
+const TINTS = {
+  heart: ["#ffc2ca", "#f5405e", "#a5163a"],
+  flame: ["#ffd76a", "#ff8a2a", "#d63427"],
+  coin: ["#fff6c8", "#ffd05a", "#d98f26"],
+  flag: ["#dcc8ff", "#9a6cf5", "#5a35bd"],
+};
+const paint = (id, [top, mid, low]) =>
+  `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="41"><stop stop-color="${top}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${low}"/></linearGradient>`;
 /** 明るすぎる地は、象牙色の絵が沈むので落とす */
 const field = (color) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
@@ -192,7 +204,7 @@ export function emblem(name, color, shape = "plate") {
     <defs>
       <linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="#fff6c8"/><stop offset=".42" stop-color="#ffd05a"/><stop offset=".6" stop-color="#d98f26"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
       <linearGradient id="${id}f" x2="0" y2="1"><stop stop-color="${mix(base, "#ffffff", 0.22)}"/><stop offset=".5" stop-color="${mix(base, "#1a0b30", 0.12)}"/><stop offset="1" stop-color="${mix(base, "#1a0b30", 0.62)}"/></linearGradient>
-      ${IVORY(`${id}a`)}
+      ${paint(`${id}a`, IVORY)}
     </defs>
     <path d="${board}" fill="${INK}" stroke="${INK}" stroke-width="7.5" stroke-linejoin="round"/>
     <path d="${board}" fill="url(#${id}f)"/>
@@ -205,7 +217,7 @@ export function emblem(name, color, shape = "plate") {
 /** 台のない絵だけのもの。すでに金枠のあるボタンの中や、文の途中に置く */
 export function glyph(name) {
   const id = `emblem${serial++}`;
-  return `<svg class="glyph" viewBox="4 4 40 40" aria-hidden="true"><defs>${IVORY(`${id}a`)}</defs>${art(name, id, INK)}</svg>`;
+  return `<svg class="glyph" viewBox="4 4 40 40" aria-hidden="true"><defs>${paint(`${id}a`, TINTS[name] ?? IVORY)}</defs>${art(name, id, INK)}</svg>`;
 }
 
 const art = (name, id, inlayColor) =>
