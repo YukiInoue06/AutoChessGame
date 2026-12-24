@@ -3,9 +3,9 @@
  */
 
 import * as THREE from "three";
-import { createPieceModel, PIECE_HEIGHT } from "./pieces.js";
+import { characterOf } from "./characters.js";
+import { Motion } from "./motion.js";
 import { worldOf, COLORS } from "./scene.js";
-import { colorOf } from "../core/units.js";
 
 const BAR_W = 160;
 const BAR_H = 52;
@@ -13,60 +13,17 @@ const BAR_H = 52;
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
-/** 陣営の地の色。ここからユニット固有色へ寄せていく */
-const BODY_BASE = { player: 0xf2eee4, enemy: 0x252938 };
-/**
- * 固有色をそのまま塗ると陣営の明暗が崩れるので、
- * 味方は明るく、敵は暗く寄せた色を作ってから混ぜる。
- */
-const TONE = { player: 0.28, enemy: 0.6 }; // 味方: 白へ寄せる量 / 敵: 暗くする倍率
-const BODY_TINT = { player: 0.62, enemy: 0.7 }; // 地の色からどれだけ寄せるか
-/** 被弾フラッシュを戻すときの emissive */
-export const BASE_EMISSIVE = { player: 0x0d2436, enemy: 0x2a0d12 };
+/** 盤のマスに対するキャラクターの大きさ */
+const BODY_SCALE = 1.16;
+/** 退場の長さ（秒）と、そのうち倒れ込みに使う割合 */
+export const DEATH_TIME = 0.9;
+const DEATH_FALL = 0.6;
 
-/**
- * 陣営 × ユニット固有色のマテリアル。
- *
- * 20種類に増えて白一色では見分けがつかないので、
- *  - body   … 陣営の地の色をユニット色へ少しだけ寄せたもの（明暗で陣営がわかる）
- *  - accent … ユニット色そのもの（兜・武器・装飾に出る）
- * という配分にしている。
- * ジョブ系はローポリなので flatShading で面を立たせる。
- */
-function teamMaterials(team, { lowPoly = false, tint = 0xffffff } = {}) {
-  const ally = team === "player";
-  const unit = new THREE.Color(tint);
-
-  // 陣営に合わせて明度を寄せたユニット色
-  const toned = ally
-    ? unit.clone().lerp(new THREE.Color(0xffffff), TONE.player)
-    : unit.clone().multiplyScalar(TONE.enemy);
-
-  const body = new THREE.Color(BODY_BASE[ally ? "player" : "enemy"]).lerp(
-    toned,
-    BODY_TINT[ally ? "player" : "enemy"],
-  );
-  // 差し色は body より彩度を上げて、兜や武器が浮き出るようにする
-  const accent = ally ? unit.clone() : unit.clone().multiplyScalar(0.95);
-
-  return {
-    body: new THREE.MeshStandardMaterial({
-      color: body,
-      roughness: ally ? 0.36 : 0.4,
-      metalness: ally ? 0.2 : 0.38,
-      emissive: new THREE.Color(BASE_EMISSIVE[ally ? "player" : "enemy"]),
-      emissiveIntensity: 1,
-      flatShading: lowPoly,
-    }),
-    accent: new THREE.MeshStandardMaterial({
-      color: accent,
-      roughness: 0.24,
-      metalness: 0.55,
-      emissive: unit.clone().multiplyScalar(ally ? 0.16 : 0.12),
-      flatShading: lowPoly,
-    }),
-  };
-}
+/** クリック・タップの当たり判定。手足の形によらず、体をおおう筒で取る */
+const HIT_GEO = new THREE.CylinderGeometry(0.34, 0.36, 1.1, 8).translate(0, 0.55, 0);
+HIT_GEO.userData.shared = true;
+const HIT_MAT = new THREE.MeshBasicMaterial();
+const WHITE = new THREE.Color(0xffffff);
 
 export class UnitView {
   /**
@@ -86,14 +43,20 @@ export class UnitView {
     this.basePos = worldOf(unit.tile);
     this.group.position.copy(this.basePos);
 
-    this.materials = teamMaterials(unit.team, {
-      lowPoly: unit.def.family === "job",
-      tint: colorOf(unit.typeId),
-    });
-    this.model = createPieceModel(unit.typeId, this.materials);
+    const character = characterOf(unit.typeId, unit.team);
+    this.def = character.def;
+    this.height = character.height * BODY_SCALE;
+    this.motion = new Motion(character, unit.uid);
+    this.model = this.motion.model;
+    this.model.scale.multiplyScalar(BODY_SCALE);
     // 相手陣を向かせる
-    this.model.rotation.y = unit.team === "player" ? 0 : Math.PI;
+    this.homeYaw = unit.team === "player" ? 0 : Math.PI;
+    this.model.rotation.y = this.homeYaw;
     this.group.add(this.model);
+
+    const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
+    hit.visible = false; // 描かないが、レイキャストには当たる
+    this.group.add(hit);
 
     this.teamColor = new THREE.Color(
       unit.team === "player" ? COLORS.player : COLORS.enemy,
@@ -120,7 +83,7 @@ export class UnitView {
     layer.add(this.group);
 
     // アニメーション状態
-    this.anim = { move: null, lunge: null, flash: 0, death: null, spawn: 0 };
+    this.anim = { move: null, flash: 0, death: null, spawn: 0 };
     this.baseY = 0;
     /** ドラッグ中の持ち上げ量 */
     this.lift = 0;
@@ -144,6 +107,8 @@ export class UnitView {
   setBenched(on) {
     this.benched = on;
     this.scaleTarget = on ? 0.78 : 1;
+    // 控えではこちらを向いて待つ。盤に出すと相手陣へ向き直る
+    this.targetYaw = on ? Math.PI : this.homeYaw;
   }
 
   // ------------------------------------------------------------------ バー
@@ -164,7 +129,7 @@ export class UnitView {
       new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
     );
     sprite.scale.set(0.96, 0.312, 1);
-    sprite.position.y = (PIECE_HEIGHT[this.unit.typeId] ?? 1) + 0.34;
+    sprite.position.y = this.height + 0.2;
     sprite.renderOrder = 10;
     this.barSprite = sprite;
     this.group.add(sprite);
@@ -269,25 +234,47 @@ export class UnitView {
     this.faceTowards(d);
   }
 
-  /** 攻撃の踏み込み */
-  lunge(towardTile) {
-    const dir = worldOf(towardTile).sub(this.group.position);
-    dir.y = 0;
-    if (dir.lengthSq() < 1e-6) return;
-    dir.normalize();
-    this.faceTowards(dir);
-    this.anim.lunge = { dir, t: 0, duration: 0.26 };
+  /** 次の攻撃に向けて振りかぶる（remaining 秒後に当たる） */
+  windUp(tile, remaining, interval) {
+    this.motion.windUp(remaining, interval);
+    this.faceTile(tile);
+  }
+
+  /** 攻撃を当てる。返り値は、右から振ったかどうか */
+  strike(tile, interval) {
+    this.faceTile(tile);
+    return this.motion.strike(interval);
+  }
+
+  castSkill(tile) {
+    if (tile) this.faceTile(tile);
+    this.motion.castSkill();
+  }
+
+  /** スキルの跳躍。着地に合わせて振り下ろす */
+  leapTo(from, to, opts) {
+    this.moveTo(from, to, opts);
+    this.motion.landIn(opts.duration);
+  }
+
+  stun(seconds) {
+    this.motion.stun(seconds);
+  }
+
+  cheer() {
+    if (!this.dead) this.motion.cheering = true;
   }
 
   /** 被弾フラッシュ */
   flash(strength = 1) {
-    this.anim.flash = Math.max(this.anim.flash, 0.24 * strength);
+    this.anim.flash = Math.max(this.anim.flash, 0.16 * strength);
+    this.motion.hurt();
   }
 
   /** スキル発動などの発光パルス */
   pulse(color = 0xffd76a) {
     this.pulseColor = new THREE.Color(color);
-    this.anim.flash = 0.5;
+    this.anim.flash = 0.4;
   }
 
   setSelected(on) {
@@ -301,7 +288,7 @@ export class UnitView {
   die() {
     if (this.dead) return;
     this.dead = true;
-    this.anim.death = { t: 0, duration: 1.0, tilt: (Math.random() - 0.5) * 0.6 };
+    this.anim.death = 0;
     this.barSprite.visible = false;
   }
 
@@ -311,10 +298,11 @@ export class UnitView {
       if (o.isMesh || o.isSprite) {
         // コマ種で共有しているジオメトリは残す
         if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-        o.material?.dispose?.();
+        if (o.material !== HIT_MAT) o.material?.dispose?.();
       }
     });
     this.barTexture.dispose();
+    this.motion.dispose();
     this.removed = true;
   }
 
@@ -337,53 +325,38 @@ export class UnitView {
       }
     }
 
-    // 死亡
-    if (a.death) {
-      a.death.t += dt;
-      const t = Math.min(1, a.death.t / a.death.duration);
-      this.model.rotation.z = a.death.tilt + easeOutCubic(t) * (Math.PI / 2) * (a.death.tilt >= 0 ? 1 : -1);
-      this.group.position.y = -0.12 * t;
-      const fade = 1 - easeOutCubic(Math.max(0, (t - 0.45) / 0.55));
-      this.ring.material.opacity = 0.55 * fade;
-      this.model.traverse((o) => {
-        if (o.isMesh) {
-          o.material.transparent = true;
-          o.material.opacity = fade;
-        }
-      });
+    // 死亡。倒れ込んでから、縮んで消える
+    if (a.death !== null) {
+      a.death += dt / DEATH_TIME;
+      const t = Math.min(1, a.death);
+      const vanish = Math.max(0, (t - DEATH_FALL) / (1 - DEATH_FALL));
+      this.group.scale.setScalar(this.scaleTarget * Math.max(0.01, 1 - vanish * vanish));
+      this.ring.material.opacity = 0.55 * (1 - t);
+      this.motion.material.emissive.setScalar(0);
+      this.motion.update(dt, elapsed, { fall: Math.min(1, t / DEATH_FALL) });
       if (t >= 1 && !this.removed) this.dispose();
       return;
     }
 
     // 移動（論理位置 basePos を更新する）
+    let walk = null;
     if (a.move) {
       a.move.t += dt;
       const t = Math.min(1, a.move.t / a.move.duration);
       this.basePos.lerpVectors(a.move.a, a.move.b, easeInOutQuad(t));
       this.baseY = Math.sin(t * Math.PI) * a.move.arc;
+      walk = { phase: t, leap: a.move.arc > 0.4 };
       if (t >= 1) {
         a.move = null;
         this.baseY = 0;
       }
     }
 
-    // 踏み込み（論理位置からのオフセットとして毎フレーム計算し直す）
-    let lungeOffset = 0;
-    if (a.lunge) {
-      a.lunge.t += dt;
-      const t = Math.min(1, a.lunge.t / a.lunge.duration);
-      // 前半で素早く出て、後半でゆっくり戻る
-      lungeOffset =
-        t < 0.35 ? easeOutCubic(t / 0.35) * 0.26 : (1 - (t - 0.35) / 0.65) * 0.26;
-      if (t >= 1) a.lunge = null;
-    }
+    // つままれているあいだは、宙で足をばたつかせる
+    if (this.lift > 0) walk = { phase: (elapsed * 1.6) % 1, leap: false };
 
-    const pos = this.group.position.copy(this.basePos);
-    pos.y += this.baseY + this.lift + Math.sin(elapsed * 1.6 + this.unit.uid) * 0.012;
-    if (a.lunge) {
-      pos.x += a.lunge.dir.x * lungeOffset;
-      pos.z += a.lunge.dir.z * lungeOffset;
-    }
+    this.group.position.copy(this.basePos);
+    this.group.position.y += this.baseY + this.lift;
 
     // 向き
     if (this.targetYaw !== undefined) {
@@ -391,22 +364,23 @@ export class UnitView {
       let diff = this.targetYaw - cur;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.model.rotation.y = cur + diff * Math.min(1, dt * 9);
+      this.model.rotation.y = cur + diff * Math.min(1, dt * 12);
     }
 
     // フラッシュ
-    const flashColor = this.pulseColor ?? new THREE.Color(0xffffff);
+    const glow = this.motion.material.emissive;
     if (a.flash > 0) {
       a.flash = Math.max(0, a.flash - dt);
-      const k = a.flash / 0.24;
-      this.materials.body.emissive.copy(flashColor).multiplyScalar(Math.min(1, k) * 0.85);
+      // スキルの光は長く続くので、被弾の点滅より弱くする
+      const strength = this.pulseColor ? 0.2 : 0.42;
+      glow.copy(this.pulseColor ?? WHITE).multiplyScalar(Math.min(1, a.flash / 0.16) * strength);
       if (a.flash === 0) {
         this.pulseColor = null;
-        this.materials.body.emissive.setHex(
-          BASE_EMISSIVE[this.unit.team === "player" ? "player" : "enemy"],
-        );
+        glow.setScalar(0);
       }
     }
+
+    this.motion.update(dt, elapsed, { walk });
 
     // リング（選択・ホバー・マナ満タンで強調）
     const manaFull = !this.benched && this.unit.mana >= this.unit.manaMax;
@@ -437,8 +411,20 @@ export class UnitView {
     );
   }
 
-  get muzzleHeight() {
-    return (PIECE_HEIGHT[this.unit.typeId] ?? 1) * 0.72;
+  /** 胸から頭のあたり。弾の当たる高さ・数字の出る高さの基準 */
+  get chestHeight() {
+    return this.height * 0.6;
+  }
+
+  /** 弾の出る場所（弓・杖の先・銃口など） */
+  muzzle() {
+    const { muzzle } = this.def;
+    return muzzle ? this.motion.pointOn(...muzzle) : this.worldPos(this.chestHeight);
+  }
+
+  /** 体の向き（+Z 基準の角度）。振り向き途中なら、向き終わる先 */
+  get yaw() {
+    return this.targetYaw ?? this.model.rotation.y;
   }
 }
 

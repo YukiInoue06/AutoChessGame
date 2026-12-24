@@ -287,6 +287,18 @@ export class BattleEngine {
     this.onEvent("move", { unit: u, from, to: { ...u.tile } });
   }
 
+  /**
+   * 次の通常攻撃の見込み。射程に相手がいて、殴れる状態のときだけ返す。
+   * 振りかぶりの表示に使うもので、戦闘の状態は変えない。
+   * @returns {{target: object, remaining: number, interval: number}|null}
+   */
+  upcomingAttack(u) {
+    if (!u.alive || u.stunUntil > this.time || u.castLock > 0 || u.mana >= u.manaMax) return null;
+    const target = this.byUid(u.tauntUid ?? u.targetUid);
+    if (!target?.alive || chebyshev(u.tile, target.tile) > u.range) return null;
+    return { target, remaining: u.attackCd, interval: 1 / this.effectiveAttackSpeed(u) };
+  }
+
   _basicAttack(u, target) {
     u.attackCd = 1 / this.effectiveAttackSpeed(u);
     const dmg = this.effectiveAtk(u);

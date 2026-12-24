@@ -5,7 +5,8 @@
 
 import * as THREE from "three";
 import { createStage, worldOf, COLORS } from "./render/scene.js";
-import { UnitView } from "./render/unitView.js";
+import { UnitView, DEATH_TIME } from "./render/unitView.js";
+import { prepareCharacters } from "./render/characters.js";
 import { Effects } from "./render/effects.js";
 import { BattleEngine, createUnit } from "./core/battle.js";
 import { Game, Phase } from "./core/game.js";
@@ -27,11 +28,8 @@ const DAMAGE_COLOR = {
   [DamageType.MAGIC]: "#d9a8ff",
   [DamageType.TRUE]: "#ffffff",
 };
-const PROJECTILE_COLOR = {
-  [DamageType.PHYSICAL]: 0xffd08a,
-  [DamageType.MAGIC]: 0xc79bff,
-  [DamageType.TRUE]: 0xffffff,
-};
+/** 近接攻撃の軌跡の色 */
+const TRAIL_COLOR = { player: 0xe4f6ff, enemy: 0xffe0c8 };
 
 const loading = new Loading(document.getElementById("loading"));
 const fontsReady = loadFonts(); // 盤の組み立てと並行して読み込む
@@ -412,7 +410,7 @@ function viewOf(unit) {
 
 function headPos(unit, extra = 0.25) {
   const v = viewOf(unit);
-  if (v) return v.worldPos(v.muzzleHeight + extra);
+  if (v) return v.worldPos(v.chestHeight + extra);
   return worldOf(unit.tile, 1);
 }
 
@@ -432,7 +430,7 @@ function handleEvent(type, p) {
 
     case "leap": {
       const v = viewOf(p.unit);
-      v?.moveTo(p.from, p.to, {
+      v?.leapTo(p.from, p.to, {
         arc: p.high ? 1.8 : 1.1,
         duration: p.high ? 0.46 : 0.34,
       });
@@ -442,23 +440,25 @@ function handleEvent(type, p) {
     case "attack": {
       const v = viewOf(p.unit);
       if (!v) break;
-      v.faceTile(p.target.tile);
-      if (p.ranged) {
-        effects.projectile(
-          v.worldPos(v.muzzleHeight),
-          headPos(p.target, 0),
-          PROJECTILE_COLOR[p.damageType],
-          { duration: 0.16 },
-        );
-        v.lunge(p.target.tile);
+      const fromRight = v.strike(p.target.tile, 1 / engine.effectiveAttackSpeed(p.unit));
+      if (v.def.shot) {
+        const [shape, color] = v.def.shot;
+        effects.projectile(v.muzzle(), headPos(p.target, 0), color, { duration: 0.16, shape });
       } else {
-        v.lunge(p.target.tile);
+        // 刃は振り下ろしの途中で見えるほうが自然なので、軌跡は当たる瞬間に出す
+        effects.slash(v.worldPos(v.chestHeight * 0.85), v.yaw, v.def.trail, TRAIL_COLOR[p.unit.team], {
+          fromRight,
+        });
+        effects.after(0.05, () => effects.spark(headPos(p.target, 0)));
       }
       break;
     }
 
     case "damage": {
       const { unit, amount, type, delay } = p;
+      // 倒れるのは、最後の一撃が届いてから
+      const hitView = viewOf(unit);
+      if (hitView) hitView.hitDelay = delay ?? 0;
       effects.after(delay ?? 0, () => {
         const v = viewOf(unit);
         v?.flash(type === DamageType.MAGIC ? 1.2 : 1);
@@ -482,8 +482,11 @@ function handleEvent(type, p) {
     case "death": {
       const v = viewOf(p.unit);
       if (v) {
-        v.die();
-        effects.impact(p.unit.tile, p.unit.team === "player" ? COLORS.player : COLORS.enemy, 0.9);
+        const tile = { ...p.unit.tile };
+        effects.after(v.hitDelay ?? 0, () => {
+          v.die();
+          effects.after(DEATH_TIME * 0.72, () => effects.poof(tile));
+        });
         if (v.unit.uid === selectedUid) {
           selectedUid = null;
           hud.showInspector(null);
@@ -496,6 +499,7 @@ function handleEvent(type, p) {
       const v = viewOf(p.unit);
       if (v) {
         v.pulse(0xffe27a);
+        v.castSkill(p.target?.tile);
         effects.castPillar(v.worldPos(0), 0xffe27a);
         effects.floatingText(headPos(p.unit, 0.6), p.name, "#ffe27a", {
           scale: 0.5,
@@ -534,6 +538,7 @@ function handleEvent(type, p) {
       const v = viewOf(p.unit);
       if (v) {
         v.pulse(0xb08aff);
+        v.stun(p.duration);
         effects.floatingText(headPos(p.unit, 0.5), "スタン", "#c9a8ff", {
           scale: 0.44,
           rise: 0.5,
@@ -547,9 +552,10 @@ function handleEvent(type, p) {
     case "arrow": {
       const v = viewOf(p.unit);
       if (!v) break;
-      const from = v.worldPos(v.muzzleHeight);
       const to = headPos(p.target, 0);
-      effects.after(p.delay ?? 0, () => effects.projectile(from, to, 0xffe6a8, { duration: 0.14 }));
+      effects.after(p.delay ?? 0, () =>
+        effects.projectile(v.muzzle(), to, 0xffe6a8, { duration: 0.14, shape: "arrow" }),
+      );
       break;
     }
 
@@ -558,7 +564,7 @@ function handleEvent(type, p) {
       const v = viewOf(p.unit);
       if (!v) break;
       v.faceTile(p.target.tile);
-      effects.tracer(v.worldPos(v.muzzleHeight), headPos(p.target, 0), 0xffd08a);
+      effects.tracer(v.muzzle(), headPos(p.target, 0), 0xffd08a);
       break;
     }
 
@@ -566,7 +572,7 @@ function handleEvent(type, p) {
     case "thrust": {
       const v = viewOf(p.unit);
       if (!v) break;
-      v.lunge(p.target.tile);
+      effects.slash(v.worldPos(v.chestHeight), v.yaw, "stab", 0xffe2a0, { size: 2 });
       effects.impact(p.target.tile, 0xdfe8ff, 1.6);
       break;
     }
@@ -605,6 +611,9 @@ async function onBattleEnd(winner) {
   sound.sfx(win ? "win" : "lose");
   hud.announce(win ? "VICTORY" : "DEFEAT", win ? "good" : "danger");
   hud.log(win ? "<em>勝利!</em>" : "<em>敗北…</em>");
+
+  // 勝った側は勝どきを上げる
+  for (const v of views.values()) if (v.unit.team === winner) v.cheer();
 
   // 決着の演出が見えるように少し待つ
   await wait(1500);
@@ -698,6 +707,11 @@ function frame(now) {
       engine.update(step);
       remaining -= step;
     }
+    // 次の攻撃が近いコマを、当たる時刻に合わせて振りかぶらせる
+    for (const v of views.values()) {
+      const next = engine.upcomingAttack(v.unit);
+      if (next) v.windUp(next.target.tile, next.remaining, next.interval);
+    }
   }
 
   for (const v of [...views.values()]) {
@@ -729,9 +743,12 @@ async function boot() {
   // ホームの裏に飾るコマまで並べてから、最初の1枚を描く
   showHomeDiorama();
   await loading.report(0.75, "かがり火を灯しています");
+  effects.rehearse();
   await stage.warmUp().catch(failLoading);
+  effects.clear();
   await fontsReady;
   loading.finish();
+  prepareCharacters();
   requestAnimationFrame(frame);
 
   // ホーム → ラン → ゲームオーバー → ホーム、をずっと繰り返す
