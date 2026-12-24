@@ -351,7 +351,7 @@ PCでは左のパネルに名前と効果まで、スマホでは盤の上にア
 ## 構成
 
 ```
-index.html            エントリ（importmap で three を解決）
+index.html            エントリ（importmap で three を解決）。ローディング画面の絵もここに置く
 src/
   main.js             全体の配線とゲームループ
   core/
