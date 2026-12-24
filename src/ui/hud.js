@@ -1067,16 +1067,15 @@ export class Hud {
 
         <div class="shop__bar">
           <div class="shop__level">
-            <div class="shop__levelTop">
-              <button type="button" class="shop__levelHead" data-act="odds"
-                aria-expanded="false" aria-controls="shopOdds">
-                <span>レベル <b id="shopLevel">3</b></span>
-                <span id="shopXp"></span>
-                <span class="shop__caret" aria-hidden="true">▾</span>
-              </button>
-              <span class="shop__wallet"><b id="shopGold">0</b>G</span>
-            </div>
-            <span class="xpbar xpbar--wide"><span class="xpbar__fill" id="shopXpBar"></span></span>
+            <button type="button" class="shop__levelHead" data-act="odds"
+              aria-expanded="false" aria-controls="shopOdds">
+              <span class="shop__levelLabel">レベル</span>
+              <span class="levelbadge" id="shopLevel">3</span>
+              <span class="shop__exp" id="shopXp"></span>
+              <span class="shop__caret" aria-hidden="true"></span>
+              <span class="gauge"><span class="gauge__fill" id="shopXpBar"></span></span>
+            </button>
+            <span class="shop__wallet"><b id="shopGold">0</b>G</span>
             <div class="shop__odds" id="shopOdds" hidden></div>
           </div>
           <div class="shop__buttons">
@@ -1164,6 +1163,7 @@ export class Hud {
         p.querySelector("#shopXpBar").style.width = need
           ? `${Math.min(100, (game.xp / need) * 100)}%`
           : "100%";
+        p.querySelector("#shopXpBar").dataset.max = need ? "false" : "true";
         p.querySelector("#shopOdds").innerHTML = shopOddsFor(game.level)
           .map((pct, i) => {
             const r = rarityInfo(i + 1);
@@ -1521,6 +1521,6 @@ function traitChips(ids = []) {
 
 function bar(label, ratio, kind) {
   return `<div class="bar"><span>${label}</span>
-    <span class="bar__track"><span class="bar__fill bar__fill--${kind}" style="width:${(ratio * 100).toFixed(0)}%"></span></span>
+    <span class="gauge gauge--${kind}"><span class="gauge__fill" style="width:${(ratio * 100).toFixed(0)}%"></span></span>
   </div>`;
 }

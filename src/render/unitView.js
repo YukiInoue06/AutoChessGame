@@ -165,41 +165,17 @@ export class UnitView {
     ctx.fillText("★".repeat(u.star), pad, 0);
     ctx.shadowBlur = 0;
 
-    // HP バー
-    const hpY = 17;
-    const hpH = 13;
-    roundRect(ctx, pad - 1, hpY - 1, w + 2, hpH + 2, 4);
-    ctx.fillStyle = "rgba(0,0,0,0.72)";
-    ctx.fill();
-
-    roundRect(ctx, pad, hpY, w * hpR, hpH, 3);
-    const grd = ctx.createLinearGradient(0, hpY, 0, hpY + hpH);
-    if (ally) {
-      grd.addColorStop(0, "#7ef2a8");
-      grd.addColorStop(1, "#22c55e");
-    } else {
-      grd.addColorStop(0, "#ff9f9f");
-      grd.addColorStop(1, "#e0393f");
-    }
-    ctx.fillStyle = grd;
-    ctx.fill();
-
-    // シールド（HPバーの上に白帯で重ねる）
-    if (shR > 0.001) {
-      roundRect(ctx, pad + w * hpR, hpY, Math.min(w * shR, w - w * hpR), hpH, 3);
-      ctx.fillStyle = "rgba(226,240,255,0.92)";
-      ctx.fill();
-    }
-
-    // マナバー
-    const mpY = hpY + hpH + 3;
-    const mpH = 6;
-    roundRect(ctx, pad - 1, mpY - 1, w + 2, mpH + 2, 3);
-    ctx.fillStyle = "rgba(0,0,0,0.72)";
-    ctx.fill();
-    roundRect(ctx, pad, mpY, w * mpR, mpH, 2);
-    ctx.fillStyle = mpR >= 1 ? "#ffe27a" : "#4aa8ff";
-    ctx.fill();
+    // HP。シールドは、残りHPの先に白く継ぎ足す。
+    // 残りわずかでも、とがった端に隠れて倒れたように見えないだけの幅は塗る
+    const hpW = hpR > 0 ? Math.max(0.07, hpR) : 0;
+    drawGauge(ctx, pad, 17, w, 15, 2.2, [
+      [hpW, ...(ally ? ["#8df5b1", "#22b45c"] : ["#ffa3a3", "#dc343c"])],
+      [Math.min(1, hpW + shR), "#ffffff", "#cfdcf5"],
+    ]);
+    // マナ。満ちると金色に変わる
+    drawGauge(ctx, pad, 36, w, 9, 1.4, [
+      [mpR, ...(mpR >= 1 ? ["#fff3b0", "#f5bd3c"] : ["#8fd0ff", "#3f7cf0"])],
+    ]);
 
     this.barTexture.needsUpdate = true;
   }
@@ -428,13 +404,43 @@ export class UnitView {
   }
 }
 
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.min(r, h / 2, Math.max(0, w) / 2);
+/**
+ * 頭上のバー。画面のバー（styles.css の .gauge）と同じ、両端のとがった金縁の形。
+ * 小さく映るので、つやは上下2色の塗り分けだけで出す。
+ * @param {[to:number, light:string, dark:string][]} parts 左から順に、どこまで（0〜1）を何色で塗るか
+ */
+function drawGauge(ctx, x, y, w, h, gold, parts) {
+  const cap = h / 2;
   ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.moveTo(x + cap, y);
+  ctx.lineTo(x + w - cap, y);
+  ctx.lineTo(x + w, y + cap);
+  ctx.lineTo(x + w - cap, y + h);
+  ctx.lineTo(x + cap, y + h);
+  ctx.lineTo(x, y + cap);
   ctx.closePath();
+
+  ctx.lineJoin = "round";
+  ctx.lineWidth = gold + 4;
+  ctx.strokeStyle = "#1c0c24";
+  ctx.stroke();
+  ctx.fillStyle = "#241440";
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  let from = 0;
+  for (const [to, light, dark] of parts) {
+    if (to <= from) continue;
+    ctx.fillStyle = dark;
+    ctx.fillRect(x + w * from, y, w * (to - from), h);
+    ctx.fillStyle = light;
+    ctx.fillRect(x + w * from, y, w * (to - from), h * 0.45);
+    from = to;
+  }
+  ctx.restore();
+
+  ctx.lineWidth = gold;
+  ctx.strokeStyle = "#ffd873";
+  ctx.stroke();
 }

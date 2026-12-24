@@ -168,7 +168,7 @@ const SHAPES = {
 
 /**
  * 金の縁の付いた絵（SVG）。大きさは CSS の .emblem で決める。
- * @param {keyof typeof ART} name 絵の名前（core/openings.js と core/traits.js の icon）
+ * @param {keyof typeof ART | ""} name 絵の名前（core/openings.js と core/traits.js の icon）。空なら台だけ
  * @param {string} color 地の色（#rrggbb）
  * @param {"plate"|"medal"} shape 定跡は plate、特性は medal
  */
@@ -176,7 +176,7 @@ export function emblem(name, color, shape = "plate") {
   const id = `emblem${serial++}`;
   const base = field(color);
   const [board, gloss] = SHAPES[shape];
-  return `<svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="emblem" viewBox="0 0 48 48" aria-hidden="true">
     <defs>
       <linearGradient id="${id}g" x2="0" y2="1"><stop stop-color="#fff6c8"/><stop offset=".42" stop-color="#ffd05a"/><stop offset=".6" stop-color="#d98f26"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>
       <linearGradient id="${id}f" x2="0" y2="1"><stop stop-color="${mix(base, "#ffffff", 0.22)}"/><stop offset=".5" stop-color="${mix(base, "#1a0b30", 0.12)}"/><stop offset="1" stop-color="${mix(base, "#1a0b30", 0.62)}"/></linearGradient>
@@ -186,7 +186,7 @@ export function emblem(name, color, shape = "plate") {
     <path d="${board}" fill="url(#${id}f)"/>
     <path d="${gloss}" fill="#fff" fill-opacity=".16"/>
     <path d="${board}" fill="none" stroke="url(#${id}g)" stroke-width="3.6" stroke-linejoin="round"/>
-    ${art(name, id, mix(base, "#1a0b30", 0.2))}
+    ${name && art(name, id, mix(base, "#1a0b30", 0.2))}
   </svg>`;
 }
 
