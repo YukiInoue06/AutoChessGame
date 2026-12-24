@@ -8,6 +8,7 @@ import { createStage, worldOf, COLORS } from "./render/scene.js";
 import { UnitView, DEATH_TIME } from "./render/unitView.js";
 import { prepareCharacters } from "./render/characters.js";
 import { Effects } from "./render/effects.js";
+import { Showcase } from "./render/showcase.js";
 import { BattleEngine, createUnit } from "./core/battle.js";
 import { Game, Phase } from "./core/game.js";
 import { DamageType, UNIT_TYPES } from "./core/units.js";
@@ -63,6 +64,7 @@ let endRun = null;
 // ------------------------------------------------------------------ UI 初期化
 
 const sound = new Sound();
+const showcase = new Showcase();
 
 const hud = new Hud({
   onStart: () => beginBattle(),
@@ -72,6 +74,7 @@ const hud = new Hud({
   onEnemyInfo: () => hud.showEnemyInfo(wave),
   onBenchToggle: () => toggleBench(),
   sound,
+  showcase,
 });
 
 /** 兵舎を開く。買った/売ったぶんは即座に盤へ反映する */
@@ -728,7 +731,9 @@ function frame(now) {
     if (u) hud.showInspector(u);
   }
 
-  stage.render();
+  // 詳細の3D表示中は盤が見えないので、描くのはどちらか片方だけ
+  if (showcase.active) showcase.update(realDt);
+  else stage.render();
   requestAnimationFrame(frame);
 }
 
@@ -748,7 +753,7 @@ async function boot() {
   effects.clear();
   await fontsReady;
   loading.finish();
-  prepareCharacters();
+  prepareCharacters(() => showcase.prepare());
   requestAnimationFrame(frame);
 
   // ホーム → ラン → ゲームオーバー → ホーム、をずっと繰り返す
@@ -804,6 +809,7 @@ Object.assign(window, {
   __game: game,
   __sound: sound,
   __stage: stage,
+  __showcase: showcase,
   __THREE: THREE,
   __units: UNIT_TYPES,
   __views: views,
