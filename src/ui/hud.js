@@ -53,6 +53,7 @@ export class Hud {
       actionHint: $("actionHint"),
       btnStart: $("btnStart"),
       btnSpeed: $("btnSpeed"),
+      btnTraits: $("btnTraits"),
       btnSound: $("btnSound"),
       btnHelp: $("btnHelp"),
       logPanel: $("logPanel"),
@@ -74,6 +75,7 @@ export class Hud {
 
     this.el.btnStart.addEventListener("click", () => onStart());
     this.el.btnSpeed.addEventListener("click", () => onSpeedToggle());
+    this.el.btnTraits.addEventListener("click", () => this._toggleTraits());
     this.el.btnHelp.addEventListener("click", () => onHelp());
     this.el.btnShop.addEventListener("click", () => onShop());
     this.el.btnBench.addEventListener("click", () => onBenchToggle());
@@ -380,12 +382,19 @@ export class Hud {
     this.el.xp.dataset.max = need ? "false" : "true";
   }
 
+  /** 特性パネルの開け閉め。盤を広く見せたいので、既定では閉じておく */
+  _toggleTraits() {
+    const open = this.el.traits.hidden;
+    this.el.traits.hidden = !open;
+    this.el.btnTraits.setAttribute("aria-expanded", open);
+    this.closeTraitInfo();
+  }
+
   /**
-   * 特性パネルを描く。
+   * 特性パネルの中身を描く。閉じているあいだも、開いたときのために更新しておく。
    * @param {ReturnType<typeof activeTraits>} list
    */
   setTraits(list) {
-    this.el.traits.hidden = !list.length;
     this.el.traitList.replaceChildren();
 
     // ポップオーバーが「いま何種そろっているか」を出せるように控えておく
@@ -395,6 +404,12 @@ export class Hud {
     this.closeTraitInfo();
 
     for (const entry of list) this.el.traitList.appendChild(this._traitItem(entry));
+    if (!list.length) {
+      const li = document.createElement("li");
+      li.className = "traits__empty";
+      li.textContent = "盤にコマを置くと表示されます";
+      this.el.traitList.appendChild(li);
+    }
   }
 
   /** 特性パネルの1行。敵の編成表でも同じものを使う */
@@ -994,7 +1009,7 @@ export class Hud {
       <ul class="helplist">
         <li>ユニットには<b>出自</b>と<b>職能</b>の特性が1つずつあり、盤に出した<b>種類数</b>で段階が決まります</li>
         <li>同じユニットを何体並べても<b>種類数は1</b>。★アップは種類数に影響しません</li>
-        <li><b>特性名をクリック</b>すると全段階の効果が出ます（パネル・ショップのカード・コマの詳細のどこからでも）</li>
+        <li><b>特性名をクリック</b>すると全段階の効果が出ます（上の「特性」ボタンで開く一覧・ショップのカード・コマの詳細のどこからでも）</li>
         <li>効果はその特性を持つ本人だけに乗ります。ただし<b>支援</b>と<b>王家</b>の最大段階は味方全体に効きます</li>
         <li><b>敵にも同じルールでバフがかかります</b>。相手の編成が揃っているほど手強くなります</li>
       </ul>
