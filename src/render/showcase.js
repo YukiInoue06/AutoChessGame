@@ -1,5 +1,6 @@
 /**
  * ユニットの詳細に出す、3Dキャラクターの舞台。スワイプで回して眺められる。
+ * カードなどに使う顔アイコンも、ここで同じモデルを撮って作る。
  *
  * 盤のキャンバスは画面の一番下にあり、詳細シートの上には出せない。
  * そこで専用の小さなキャンバスを持つ。表示中は盤が完全に隠れるので、
@@ -18,6 +19,12 @@ const FRONT = -0.4;
 const RAD_PER_PX = 0.011;
 /** 指を離したあとの回る速さの上限（ラジアン/秒）。目で追える速さにとどめる */
 const MAX_SPIN = 6;
+/** 顔アイコンの1辺（ピクセル）と、撮る向き */
+const FACE_SIZE = 176;
+const FACE_YAW = -0.38;
+/** アイコンは望遠で撮る。輪郭線は画角に対する太さなので、狭いほど縮小しても残る太い線になる */
+const FACE_FOV = 6;
+
 /** これより動いたらスワイプ。動かなければタップとして扱う */
 const TAP_SLOP = 6;
 
@@ -40,13 +47,15 @@ export class Showcase {
     this.spin = 0;
     this.elapsed = 0;
     this.fit = { height: 1, radius: 0.5 };
+    /** 撮った顔アイコン @type {Map<string, string>} */
+    this.faces = new Map();
 
     this._bindSwipe();
     new ResizeObserver(() => this.active && this._resize()).observe(this.el);
   }
 
-  /** 描く準備。初めて開いたときに引っかからないよう、手の空いたときに呼んでおく */
-  prepare() {
+  /** 描く準備。最初に使うときに1度だけ行う */
+  _prepare() {
     if (this.renderer || this.el.hidden) return;
     try {
       this._build();
@@ -54,18 +63,14 @@ export class Showcase {
       // 2枚目の描画面を作れない端末では、3Dなしで詳細だけを出す
       console.warn("3D表示を用意できませんでした", err);
       this.el.hidden = true;
-      return;
     }
-    this._place("pawn", "player");
-    this.renderer.compile(this.scene, this.camera);
-    this._clear();
   }
 
   _build() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
+    this.faceCamera = new THREE.PerspectiveCamera(FACE_FOV, 1, 0.1, 40);
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x4a4468, 1.5));
     const key = new THREE.DirectionalLight(0xfff4e0, 2.4);
@@ -96,10 +101,12 @@ export class Showcase {
    * @param {{team?: "player"|"enemy", name?: string, color?: string}} opts color は台座のふちの色
    */
   show(typeId, { team = "player", name = "", color = "#ffffff" } = {}) {
-    this.prepare();
+    this._prepare();
     if (!this.renderer) return;
     this.canvas.setAttribute("aria-label", `${name}の3Dモデル`);
     this._place(typeId, team);
+    this.fit = measure(this.motion.model);
+    this.stand.scale.setScalar(Math.min(0.62, Math.max(0.42, this.fit.radius * 0.85)));
     this.rim.material.color.set(color);
 
     this.yaw = FRONT - 1.5; // くるりと回りながら出てくる
@@ -109,6 +116,35 @@ export class Showcase {
     this.swiped = false;
     this.active = true;
     this._resize();
+  }
+
+  /**
+   * 顔アイコンの画像（data URL）。初めてのものはその場で撮る。
+   * 用意できないとき（3Dが使えない・舞台を表示中）は null。
+   */
+  face(typeId, team = "player") {
+    const key = `${typeId}:${team}`;
+    if (this.faces.has(key)) return this.faces.get(key);
+    this._prepare();
+    if (!this.renderer || this.active) return null;
+
+    this._place(typeId, team);
+    this.motion.model.rotation.y = FACE_YAW;
+    const { x, y, side } = faceFrame(this.motion);
+    const cam = this.faceCamera;
+    const distance = side / 2 / Math.tan(THREE.MathUtils.degToRad(FACE_FOV / 2));
+    cam.position.set(x, y + distance * 0.1, distance);
+    cam.lookAt(x, y, 0);
+
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(FACE_SIZE, FACE_SIZE, false);
+    this.stand.visible = false;
+    this.renderer.render(this.scene, cam);
+    this.stand.visible = true;
+    const url = this.canvas.toDataURL("image/png"); // 描いた直後でないと中身が消える
+    this._clear();
+    this.faces.set(key, url);
+    return url;
   }
 
   hide() {
@@ -122,8 +158,6 @@ export class Showcase {
     this.motion = new Motion(characterOf(typeId, team));
     this.motion.update(0, this.elapsed);
     this.scene.add(this.motion.model);
-    this.fit = measure(this.motion.model);
-    this.stand.scale.setScalar(Math.min(0.62, Math.max(0.42, this.fit.radius * 0.85)));
   }
 
   _clear() {
@@ -179,6 +213,7 @@ export class Showcase {
   _resize() {
     const { clientWidth: w, clientHeight: h } = this.el;
     if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -218,20 +253,39 @@ export class Showcase {
   }
 }
 
-/** 構えた姿勢での高さと、中心軸からの張り出し */
-function measure(model) {
+/** いまの姿勢での頂点を順に渡す。bone は、その頂点が付いている骨の番号 */
+function eachVertex(model, visit) {
   model.updateMatrixWorld(true);
   const p = new THREE.Vector3();
-  let height = 0;
-  let radius = 0;
   const mesh = model.children.find((o) => o.isSkinnedMesh);
   mesh.skeleton.update();
-  for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-    mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
+  const { position, skinIndex } = mesh.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    visit(mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld), skinIndex.getX(i));
+  }
+}
+
+/** 構えた姿勢での高さと、中心軸からの張り出し */
+function measure(model) {
+  let height = 0;
+  let radius = 0;
+  eachVertex(model, (p) => {
     height = Math.max(height, p.y);
     radius = Math.max(radius, Math.hypot(p.x, p.z));
-  }
+  });
   return { height, radius };
+}
+
+/** 顔アイコンに入れる正方形。首の少し下（獣はあごの下）から、帽子や角のてっぺんまで */
+function faceFrame({ model, rig, bones, def }) {
+  const head = Object.keys(rig).indexOf("head");
+  const box = new THREE.Box3();
+  eachVertex(model, (p, bone) => bone === head && box.expandByPoint(p));
+  const neck = bones.head.getWorldPosition(new THREE.Vector3()).y;
+  // 長い髪やたてがみは首より下まで届くので、下端は首の高さで決める
+  const bottom = def.beast ? box.min.y - 0.02 : neck - 0.07 * model.scale.y;
+  const side = Math.max(box.max.y - bottom, (box.max.x - box.min.x) * 0.92) * 1.06;
+  return { x: (box.min.x + box.max.x) / 2, y: (box.max.y + bottom) / 2, side };
 }
 
 /** 足元のやわらかい影 */

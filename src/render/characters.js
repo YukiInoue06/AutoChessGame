@@ -1095,14 +1095,19 @@ const CHARACTER_IDS = Object.keys(CHARACTERS);
 /**
  * 全種の形を、手の空いたときに1体ずつ先に作っておく。
  * まとめて作ると遅い端末で1秒近くかかり、盤に並べた瞬間に固まって見えるため。
+ * @param {(typeId: string, team: "player"|"enemy") => void} each 1体できるたびに呼ぶ
  */
-export function prepareCharacters(onDone = () => {}) {
+export function prepareCharacters(each) {
   const queue = ["player", "enemy"].flatMap((team) => CHARACTER_IDS.map((id) => [id, team]));
-  const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 30));
+  // 忙しいままでも少しずつは進むように、待つ時間に上限を付ける
+  const idle = window.requestIdleCallback
+    ? (fn) => requestIdleCallback(fn, { timeout: 400 })
+    : (fn) => setTimeout(fn, 30);
   const next = () => {
     const job = queue.shift();
-    if (!job) return onDone();
+    if (!job) return;
     characterOf(...job);
+    each(...job);
     idle(next);
   };
   idle(next);

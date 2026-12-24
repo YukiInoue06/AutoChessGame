@@ -573,6 +573,13 @@ html, body {
   white-space: nowrap;
 }
 .pickchip b { font-weight: 900; margin-left: 3px; }
+.pickchip .unitface {
+  width: 20px;
+  margin: -1px 4px -1px -5px;
+  border-radius: 6px;
+  font-size: 13px;
+  vertical-align: middle;
+}
 .pickchip--trait { letter-spacing: 0.04em; }
 
 /* 見出しの右にラウンドと出せる人数を並べる（1行に収める） */
@@ -869,16 +876,7 @@ html, body {
 }
 .inspector[hidden] { display: none; }
 .inspector__head { display: flex; align-items: center; gap: 12px; }
-.inspector__glyph {
-  font-size: 34px;
-  line-height: 1;
-  width: 46px;
-  height: 46px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-}
+.inspector__face .unitface { width: 48px; }
 .inspector__name { font-size: 17px; font-weight: 700; }
 .inspector__traits {
   display: flex;
@@ -924,6 +922,29 @@ html, body {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- ユニットの顔アイコン（3Dモデルを撮った画像） ---------- */
+.unitface {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  vertical-align: top;
+  border-radius: 11px;
+  /* 暗い衣装のキャラクターも沈まないように、レアリティ色で明るめに敷く */
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--rarity) 62%, #26304d),
+    color-mix(in srgb, var(--rarity) 22%, #141b30)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rarity) 60%, transparent);
+  color: var(--hue);
+  font-size: 28px;
+  line-height: 1;
+}
+.unitface img { width: 100%; height: 100%; display: block; pointer-events: none; }
 
 /* ---------- ユニットの詳細シート（主に縦画面） ---------- */
 .sheetback {
@@ -993,17 +1014,6 @@ html, body {
 @keyframes sheetUp { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .unitsheet__head { display: flex; align-items: center; gap: 12px; }
-.unitsheet__glyph {
-  font-size: 30px;
-  line-height: 1;
-  width: 48px;
-  height: 48px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-}
 .unitsheet__id { flex: 1 1 auto; min-width: 0; }
 .unitsheet__name { font-size: 17px; font-weight: 800; }
 .unitsheet__stars { color: var(--gold); font-size: 13px; letter-spacing: 1px; }
@@ -1394,7 +1404,7 @@ html, body {
   display: grid;
   place-items: center;
 }
-.card__glyph { font-size: 26px; line-height: 1.1; height: 30px; }
+.card__face .unitface { width: 58px; }
 .card__name { font-weight: 700; margin-top: 4px; font-size: 14px; }
 .card__role { font-size: 10.5px; color: var(--muted); letter-spacing: 0.06em; }
 .card__traits {
@@ -1546,7 +1556,7 @@ kbd {
    */
   .inspector { padding: 8px 11px; cursor: pointer; }
   .inspector__head { gap: 9px; }
-  .inspector__glyph { width: 30px; height: 30px; font-size: 21px; border-radius: 9px; }
+  .inspector__face .unitface { width: 38px; }
   .inspector__name { font-size: 13px; }
   .inspector__stars { font-size: 10px; }
   .inspector__traits { margin-top: 6px; gap: 4px; }
@@ -1601,14 +1611,14 @@ kbd {
   /* カードは3列。ステータスとスキルは詰め込まず、タップで出す詳細シートへ寄せる */
   .roster { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .card {
-    padding: 9px 7px 8px;
+    padding: 7px 6px 6px;
     border-radius: 10px;
     min-height: 0;
     text-align: center;
   }
   .card::before { top: 6px; bottom: 6px; width: 2px; }
-  .card__glyph { font-size: 26px; height: 30px; }
-  .card__name { font-size: 11.5px; margin-top: 5px; line-height: 1.25; }
+  .card__face .unitface { width: 48px; }
+  .card__name { font-size: 11.5px; margin-top: 3px; line-height: 1.25; }
 
   /* 一覧では出さない情報 */
   .card__role,
@@ -1618,7 +1628,7 @@ kbd {
   .card__traits { display: none; }
 
   /* 「雇う」はカードの中に出す。本体タップは詳細シート */
-  .card__actions { margin-top: 7px; padding-top: 7px; }
+  .card__actions { margin-top: 5px; padding-top: 0; border-top: none; }
   .cardbtn { padding: 6px 3px; font-size: 10px; }
   .cardbtn--buy {
     color: #cfe3ff;
@@ -1633,7 +1643,7 @@ kbd {
   .card__place {
     position: static;
     display: block;
-    margin-top: 4px;
+    margin-top: 2px;
     border: none;
     padding: 0;
     font-size: 9px;
@@ -1644,7 +1654,10 @@ kbd {
   .card__cost { display: none; }
   .card--sold { min-height: 96px; }
   /* 縦画面は絵柄が中央で、値段も出ない。空いている左上へ */
-  .card__keep { top: 5px; left: 5px; right: auto; width: 21px; height: 21px; font-size: 11px; }
+  .card__keep { top: 3px; left: 3px; right: auto; width: 20px; height: 20px; font-size: 10.5px; }
+
+  /* 相手の「×2」は、中央の顔アイコンに重ならないよう隅へ寄せる */
+  .card__count { top: 3px; right: 3px; padding: 0 5px; font-size: 10px; }
 
   /* レベルと抽選確率は縦に積む（横並びだと文字が折り返して読めない） */
   .shop__bar { grid-template-columns: 1fr; gap: 12px; }

@@ -64,7 +64,7 @@ export class Hud {
       overlay: $("overlay"),
       overlayPanel: $("overlayPanel"),
       inspector: $("inspector"),
-      inspGlyph: $("inspGlyph"),
+      inspFace: $("inspFace"),
       inspName: $("inspName"),
       inspStars: $("inspStars"),
       inspStats: $("inspStats"),
@@ -167,7 +167,6 @@ export class Hud {
   showUnitSheet(typeId, { star = 1, place = null, actions = [], power = 1 } = {}) {
     const t = UNIT_TYPES[typeId];
     const s = buildStats(typeId, { star, power });
-    const hue = cssColorOf(typeId);
     const rar = rarityOf(typeId);
 
     const rows = [
@@ -186,9 +185,7 @@ export class Hud {
     this._sheet.dataset.rarity = rar.id;
     this._sheet.innerHTML = `
       <div class="unitsheet__head">
-        <span class="unitsheet__glyph" style="color:${hue};box-shadow:inset 0 0 0 2px ${hue}55">${
-          foe ? t.glyphDark : t.glyph
-        }</span>
+        ${this._face(typeId, foe ? "enemy" : "player")}
         <div class="unitsheet__id">
           <div class="unitsheet__name"${foe ? ' style="color:#ff6b6b"' : ""}>${t.name}${
             star > 1 ? ` <span class="unitsheet__stars">${"★".repeat(star)}</span>` : ""
@@ -239,6 +236,20 @@ export class Hud {
       name: t.name,
       color: rar.color,
     });
+  }
+
+  /**
+   * ユニットの顔アイコン。3Dモデルを撮ったもので、用意できない端末ではコマの絵柄を出す。
+   * @param {"player"|"enemy"} team
+   */
+  _face(typeId, team = "player") {
+    const t = UNIT_TYPES[typeId];
+    const url = this.showcase?.face(typeId, team);
+    return (
+      `<span class="unitface" style="--hue:${cssColorOf(typeId)};--rarity:${rarityOf(typeId).color}">` +
+      (url ? `<img src="${url}" alt="" draggable="false">` : team === "enemy" ? t.glyphDark : t.glyph) +
+      `</span>`
+    );
   }
 
   // ------------------------------------------------------------ 特性の詳細
@@ -653,9 +664,12 @@ export class Hud {
     }
     const d = unit.def;
     this.el.inspector.hidden = false;
-    this.el.inspGlyph.textContent = unit.team === "player" ? d.glyph : d.glyphDark;
-    this.el.inspGlyph.style.color = cssColorOf(unit.typeId);
-    this.el.inspGlyph.style.boxShadow = `inset 0 0 0 2px ${cssColorOf(unit.typeId)}55`;
+    // 戦闘中は何度も呼ばれるので、別のコマに変わったときだけ描き直す
+    const face = `${unit.typeId}:${unit.team}`;
+    if (this.el.inspFace.dataset.face !== face) {
+      this.el.inspFace.dataset.face = face;
+      this.el.inspFace.innerHTML = this._face(unit.typeId, unit.team);
+    }
     this.el.inspName.textContent = d.name;
     this.el.inspName.style.color = unit.team === "player" ? "#5ad2ff" : "#ff6b6b";
     this.el.inspStars.textContent = "★".repeat(unit.star);
@@ -835,7 +849,7 @@ export class Hud {
               .map(
                 (u) =>
                   `<span class="pickchip" style="--hue:${cssColorOf(u.typeId)}">` +
-                  `${UNIT_TYPES[u.typeId].glyph}${UNIT_TYPES[u.typeId].name}` +
+                  `${this._face(u.typeId)}${UNIT_TYPES[u.typeId].name}` +
                   `${u.star > 1 ? `<b>★${u.star}</b>` : ""}</span>`,
               )
               .join("");
@@ -1380,7 +1394,7 @@ export class Hud {
     card.style.setProperty("--rarity", rar.color);
     card.dataset.rarity = rar.id;
     card.innerHTML = `
-      <div class="card__glyph" style="color:${hue}">${dark ? t.glyphDark : t.glyph}</div>
+      <div class="card__face">${this._face(typeId, dark ? "enemy" : "player")}</div>
       <div class="card__name">${t.name}${star > 1 ? ` <span style="color:#f5c451">${"★".repeat(star)}</span>` : ""}</div>
       <div class="card__rarity">${rar.name}</div>
       <div class="card__role">${t.role}</div>
