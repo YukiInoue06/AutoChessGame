@@ -256,6 +256,8 @@ export async function createTitle(renderer, report) {
   let layout = null;
   let time = 0;
   let nextAct = 1.2;
+  /** 出迎えの勝どきまでの秒数。済んだら null */
+  let welcomeIn = null;
   /** カメラの置き場所。ここを中心に、ゆっくり揺れる */
   const eye = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -335,6 +337,14 @@ export async function createTitle(renderer, report) {
 
   /** ときどき誰かが、掛け声をあげたり跳ねたりする */
   function direct(dt) {
+    if (welcomeIn != null && (welcomeIn -= dt) <= 0) {
+      welcomeIn = null;
+      for (const a of actors.values()) {
+        if (a.fly) continue;
+        a.motion.cheering = true;
+        a.until = time + 1.1 + Math.random() * 0.5;
+      }
+    }
     nextAct -= dt;
     if (nextAct <= 0) {
       nextAct = 0.7 + Math.random() * 1.1;
@@ -383,13 +393,9 @@ export async function createTitle(renderer, report) {
     show() {
       title.active = true;
       resize();
-      // 出迎えは、全員そろっての勝どきから
-      for (const a of actors.values()) {
-        if (a.fly) continue;
-        a.motion.cheering = true;
-        a.until = time + 1.1 + Math.random() * 0.5;
-      }
-      nextAct = 2.4;
+      // ロゴに王冠が降りるころ（styles.css の logoCrown）に、全員で勝どきを上げて迎える
+      welcomeIn = 1.5;
+      nextAct = 4;
     },
 
     hide() {
