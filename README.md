@@ -354,6 +354,7 @@ src/
   audio/sound.js      BGMと効果音（WebAudio で合成。音源ファイルなし）
   input/placement.js  ドラッグ配置とコマ選択
   ui/hud.js           DOM の UI（ヘッダー・ログ・各種オーバーレイ）
+  ui/loading.js       起動時のローディング画面（進み具合・失敗時の表示）
 scripts/serve.js      依存なしの静的サーバ
 vendor/three/         Three.js r185（MIT）
 ```

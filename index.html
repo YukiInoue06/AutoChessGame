@@ -18,6 +18,24 @@
 <body>
   <canvas id="stage"></canvas>
 
+  <!-- ===== ローディング（JS の読み込み中から見えるよう、最初から出しておく） ===== -->
+  <div class="loading" id="loading">
+    <div class="loading__pieces" aria-hidden="true">
+      <svg viewBox="0 0 40 56"><path d="M20 6a8 8 0 0 1 5 14.2h3v4h-4c0 8 3 13 7 18H9c4-5 7-10 7-18h-4v-4h3A8 8 0 0 1 20 6zM6 45h28v6H6z"/></svg>
+      <svg viewBox="0 0 40 56"><path d="M8 7h6v5h3V7h6v5h3V7h6v12l-4 4c0 8 1 13 4 19H8c3-6 4-11 4-19l-4-4zM5 45h30v6H5z"/></svg>
+      <svg viewBox="0 0 40 56"><path d="M18 2h4v4h4v4h-4v4c7 0 12 3 12 9 0 7-5 11-6 19H12c-1-8-6-12-6-19 0-6 5-9 12-9v-4h-4V6h4zM6 45h28v6H6z"/></svg>
+    </div>
+    <p class="title loading__title">AUTO CHESS ARENA</p>
+    <div class="loading__bar" role="progressbar" aria-label="読み込み" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5">
+      <div class="loading__fill"></div>
+    </div>
+    <p class="loading__label" role="status">ゲームを読み込んでいます</p>
+    <div class="loading__error" role="alert">
+      <p>読み込めませんでした。通信状況を確認して、もう一度お試しください。</p>
+      <button class="btn btn--primary loading__retry" onclick="location.reload()">再読み込み</button>
+    </div>
+  </div>
+
   <!-- ===== HUD ===== -->
   <div id="hud">
     <header class="topbar">
@@ -108,6 +126,6 @@
     </p>
   </noscript>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js" onerror="document.getElementById('loading').dataset.state = 'error'"></script>
 </body>
 </html>

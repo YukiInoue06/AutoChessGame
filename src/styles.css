@@ -37,6 +37,68 @@ html, body {
   touch-action: none;
 }
 
+/* ---------- ローディング ---------- */
+/*
+ * 闘技場の組み立て中は JS が画面を止めるので、動きは transform と opacity だけで作る。
+ * この2つなら、その間もブラウザ側で動き続ける。
+ */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 60; /* どの画面よりも上 */
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, #4a2c18, #1a110c 62%, #0e0906);
+  transition: opacity 0.45s ease;
+}
+.loading[data-state="done"] { opacity: 0; pointer-events: none; }
+
+.loading__pieces { display: flex; gap: 14px; }
+.loading__pieces svg {
+  width: 40px;
+  height: 56px;
+  fill: #e0b75c;
+  animation: loadingHop 1.2s ease-in-out infinite;
+}
+.loading__pieces svg:nth-child(2) { animation-delay: 0.16s; }
+.loading__pieces svg:nth-child(3) { animation-delay: 0.32s; }
+@keyframes loadingHop {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: translateY(-14px); }
+}
+
+.loading__title { font-size: clamp(26px, 7vw, 44px); }
+.loading__bar {
+  width: min(320px, 74vw);
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 226, 180, 0.16);
+}
+.loading__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c08a3e, #ffd98a);
+  transform: scaleX(0.05);
+  transform-origin: left;
+  transition: transform 0.25s ease-out;
+}
+.loading__label { margin: 0; font-size: 13px; color: #d9c4a2; }
+
+.loading__error { display: none; }
+.loading__error p { margin: 0 0 16px; font-size: 14px; line-height: 1.7; }
+.loading[data-state="error"] .loading__error { display: block; }
+.loading[data-state="error"] :is(.loading__bar, .loading__label) { display: none; }
+.loading[data-state="error"] .loading__pieces svg { animation: none; opacity: 0.4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading__pieces svg { animation: none; }
+}
+
 /* HUD はクリックを透過させ、子要素だけ受け取る */
 #hud {
   position: fixed;
