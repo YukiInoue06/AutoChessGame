@@ -1,8 +1,8 @@
 /**
- * 画面で使うアイコン。定跡の紋章・特性のメダル・ボタンの中の小さな絵。
+ * 画面で使うアイコン。作戦の紋章・特性のメダル・ボタンの中の小さな絵。
  *
  * 紋章とメダルは「金の縁・宝石色の地・象牙色の絵」の同じ作りで、違うのは絵と地の色だけにする。
- * 定跡は四角い板（四隅のえぐりはボタンやパネルの枠と同じ形）、特性は丸いメダルにして見分ける。
+ * 作戦は四角い板（四隅のえぐりはボタンやパネルの枠と同じ形）、特性は丸いメダルにして見分ける。
  * 絵は 48×48 の枠の中に描く。チェスのコマは 40×56 で描いたものを縮めて置く。
  */
 
@@ -170,7 +170,7 @@ const SHAPES = {
  * 金の縁の付いた絵（SVG）。大きさは CSS の .emblem で決める。
  * @param {keyof typeof ART | ""} name 絵の名前（core/openings.js と core/traits.js の icon）。空なら台だけ
  * @param {string} color 地の色（#rrggbb）
- * @param {"plate"|"medal"} shape 定跡は plate、特性は medal
+ * @param {"plate"|"medal"} shape 作戦は plate、特性は medal
  */
 export function emblem(name, color, shape = "plate") {
   const id = `emblem${serial++}`;

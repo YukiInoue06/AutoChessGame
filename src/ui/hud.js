@@ -100,6 +100,9 @@ export class Hud {
     document.body.appendChild(this._announceEl);
     this._setupTraitPopover();
     this._setupUnitSheet();
+    // 作戦を選ぶ画面の背景。ローディングの舞台の絵を、消える前に写しておく
+    const scenery = document.querySelector("#loading .scenery");
+    if (scenery) this.el.overlay.prepend(scenery.cloneNode(true));
 
     // 縦画面のインスペクタは既定でたたんである。叩くと詳細まで開く
     this.el.inspector.addEventListener("click", (e) => {
@@ -766,7 +769,7 @@ export class Hud {
   }
 
   /**
-   * オープニング（開幕定跡）を選ぶ。ランの最初に一度だけ。
+   * 作戦を選ぶ。ランの最初と、区切りのラウンドで出す。
    *
    * @param {object[]} choices openings.js の定義
    * @returns {Promise<object>} 選んだもの
@@ -784,9 +787,9 @@ export class Hud {
       const active = traits.filter((t) => t.tier);
       const p = this._openOverlay(`
         <div class="shop__head">
-          <h2>${first ? "開幕の定跡" : "定跡を1つ足す"}</h2>
+          <h2>${first ? "作戦を選ぼう" : "作戦を追加"}</h2>
           <p class="shop__sub">
-            ${first ? "ラン全体に効きます" : `いま${taken.length}個 ／ 積み重なります`}
+            ${first ? "最後まで効きます" : `いま${taken.length}個 ／ 重なります`}
           </p>
         </div>
         ${
@@ -801,11 +804,11 @@ export class Hud {
         <div class="openings openings--pick" id="openingList"></div>
         <div class="overlay__actions overlay__actions--pick">
           <button class="btn" data-act="reroll" id="openingReroll"></button>
-          <button class="btn btn--primary" id="openingTake" disabled>定跡を選ぶ</button>
+          <button class="btn btn--primary" id="openingTake" disabled>作戦を選ぶ</button>
         </div>
-      `);
+      `, "plan");
 
-      // --- いまの編成（これを見て定跡を選べるように）
+      // --- いまの編成（これを見て作戦を選べるように）
       const unitBox = p.querySelector("#pickUnits");
       if (unitBox) {
         if (squad.length) {
@@ -843,7 +846,7 @@ export class Hud {
       const rerollBtn = p.querySelector("#openingReroll");
       const takeBtn = p.querySelector("#openingTake");
       let left = rerollsLeft;
-      /** いま開いて選んでいる定跡 */
+      /** いま開いて選んでいる作戦 */
       let chosen = null;
 
       const setChosen = (o, card) => {
@@ -851,7 +854,7 @@ export class Hud {
         for (const c of box.children) c.dataset.open = "false";
         if (card) card.dataset.open = "true";
         takeBtn.disabled = !o;
-        takeBtn.textContent = o ? `${o.name} にする` : "定跡を選ぶ";
+        takeBtn.textContent = o ? `${o.name} にする` : "作戦を選ぶ";
       };
 
       const render = (list) => {
@@ -908,7 +911,7 @@ export class Hud {
     });
   }
 
-  /** いま効いている定跡をヘッダーに出す。押すと効果を出す */
+  /** いま効いている作戦をヘッダーに出す。押すと効果を出す */
   setOpenings(list) {
     const el = this.el.opening;
     if (!el) return;
@@ -922,20 +925,20 @@ export class Hud {
     el.innerHTML =
       `<span class="openingtag__icon">${this._openings.map((o) => emblem(o.icon, o.color)).join("")}</span>` +
       `<span class="openingtag__name">${name}</span>`;
-    el.title = `定跡 ${this._openings.length}個 — クリックで効果を表示`;
+    el.title = `作戦 ${this._openings.length}個 — クリックで効果を表示`;
     if (!el.dataset.wired) {
       el.dataset.wired = "1";
       el.addEventListener("click", () => this.showOpeningInfo());
     }
   }
 
-  /** 選んだ定跡の効果を見返す */
+  /** 選んだ作戦の効果を見返す */
   showOpeningInfo() {
     const list = this._openings ?? [];
     if (!list.length) return;
     const p = this._openOverlay(`
       <div class="shop__head">
-        <h2>いま効いている定跡</h2>
+        <h2>いま効いている作戦</h2>
         <p class="shop__sub">${list.length}個</p>
       </div>
       <div class="openings openings--taken">
@@ -953,7 +956,7 @@ export class Hud {
           )
           .join("")}
       </div>
-      <p class="shop__hint">定跡はラン中ずっと効いていて、途中で変えることはできません。</p>
+      <p class="shop__hint">作戦の効果は最後まで続きます。途中で変えることはできません。</p>
       <div class="overlay__actions">
         <button class="btn btn--primary" data-act="close">閉じる</button>
       </div>
@@ -977,7 +980,7 @@ export class Hud {
         <li><b>レベル</b> — 盤に出せる人数＝レベル。上位レアリティも出やすくなる</li>
         <li><b>合成</b> — 同じユニットが3体そろうと自動で★アップ</li>
         <li><b>特性</b> — 盤の顔ぶれでバフが発動。特性名を押すと効果が出る</li>
-        <li><b>定跡</b> — 開幕と R6/R12/R18 で1つ選ぶ。ラン全体に効き、積み重なる</li>
+        <li><b>作戦</b> — 最初と R6/R12/R18 で1つ選ぶ。効果は最後まで続き、積み重なる</li>
         <li><b>バトル</b> — 自動で戦闘。負けるとライフが1減り、0でゲームオーバー</li>
       </ol>
       <h3>操作</h3>
@@ -1003,16 +1006,16 @@ export class Hud {
         <li>控えに置いたユニットは戦闘に出ませんが、合成の数には入ります</li>
         <li>収入はラウンドごとに基本10G＋勝利4G＋連勝ボーナス（最大5G）</li>
       </ul>
-      <h3>定跡</h3>
+      <h3>作戦</h3>
       <ul class="helplist">
-        <li>ランの最初と、<b>ラウンド6 / 12 / 18</b> の区切りで、3つの候補から1つ選びます</li>
-        <li>選んだものは<b>積み上がって</b>ラン中ずっと効きます。途中で捨てることはできません</li>
-        <li>候補は<b>ラン全体で2回まで引き直せます</b>。一度取った定跡は候補に出ません</li>
+        <li>最初と、<b>ラウンド6 / 12 / 18</b> の区切りで、3つの候補から1つ選びます</li>
+        <li>選んだ作戦は<b>積み重なって</b>最後まで効きます。途中で捨てることはできません</li>
+        <li>候補は<b>全部で2回まで引き直せます</b>。一度取った作戦は候補に出ません</li>
         <li>ゴールドやライフ、リロールの値段、ショップの枠、相手の強さなどが変わります</li>
-        <li>特性の<b>種類数に下駄</b>をはかせる定跡もあります（ユニットが0体でも1種として数えます）</li>
-        <li>候補は<b>タップすると説明と効果が開きます</b>。開いてから「この定跡にする」で決定します</li>
+        <li>特性の<b>種類数に下駄</b>をはかせる作戦もあります（ユニットが0体でも1種として数えます）</li>
+        <li>候補は<b>タップすると説明と効果が開きます</b>。開いてから「◯◯ にする」で決定します</li>
         <li>選ぶ画面には<b>いまの編成と発動中の特性</b>が出るので、噛み合うものを選べます</li>
-        <li>効果を見返したいときは、画面上のヘッダーにある定跡の絵柄を押してください</li>
+        <li>効果を見返したいときは、画面上のヘッダーにある作戦の絵柄を押してください</li>
       </ul>
       <h3>特性（組み合わせバフ）</h3>
       <ul class="helplist">
@@ -1499,7 +1502,7 @@ export class Hud {
 /** 予約のピン。予約した枠は赤く灯る */
 const pin = (on) => emblem("pin", on ? "#d8344e" : "#4c4678");
 
-/** 定跡の紋章と名前。選ぶ画面と、選んだあとの一覧で同じものを使う */
+/** 作戦の紋章と名前。選ぶ画面と、選んだあとの一覧で同じものを使う */
 const openingTitle = (o) => `
   ${emblem(o.icon, o.color)}
   <span class="opening__id">
