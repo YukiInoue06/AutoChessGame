@@ -10,6 +10,7 @@
 
 import * as THREE from "three";
 import { colorOf } from "../core/units.js";
+import { faceBones, skull, flatFace, drawEyes, drawBrows, drawMouths, drawCheeks, drawNose } from "./faces.js";
 import { Sculpt, ball, rbox, tube, lathe, cone, cyl, ring, gem, plate, cloth } from "./sculpt.js";
 
 const SKIN = 0xffd9b8;
@@ -45,7 +46,7 @@ function humanRig({ leg = 0.2, torso = 0.2, wide = 0, extra = {} } = {}) {
     hips: { parent: "root", at: [0, hip, 0] },
     chest: { parent: "hips", at: [0, hip + 0.05, 0] },
     head: { parent: "chest", at: [0, sh + 0.02, 0] },
-    eyes: { parent: "head", at: [0, sh + 0.165, 0.163] },
+    ...faceBones([0, sh + 0.17, 0]),
     cape: { parent: "chest", at: [0, sh, -0.1] },
     tail: { parent: "hips", at: [0, hip, -0.09] },
   };
@@ -68,7 +69,7 @@ function beastRig({ leg = 0.2, len = 0.34, head = [0, 0.16, 0.13], wide = 0.09 }
     hips: { parent: "root", at: [0, y, -front] },
     chest: { parent: "hips", at: [0, y, front] },
     head: { parent: "chest", at },
-    eyes: { parent: "head", at },
+    ...faceBones(at, [0.07, 0.07, 0.12]),
     jaw: { parent: "head", at: [0, at[1] - 0.05, at[2] + 0.06] },
     tail: { parent: "hips", at: [0, y + 0.05, -len / 2 - 0.02] },
   };
@@ -82,51 +83,57 @@ function beastRig({ leg = 0.2, len = 0.34, head = [0, 0.16, 0.13], wide = 0.09 }
 
 // ---------------------------------------------------------------- 体
 
-/** 目。まばたきできるように独立した骨に付ける */
-function eyes(s, { x = 0.072, r = 0.028, tall = 0.045, turn = 0.38, z = 0, color = "eye" } = {}) {
-  for (const [, k] of SIDES) {
-    s.add(ball(r, tall, 0.014), "eyes", color, [k * x, 0, z], { rot: [0, k * turn, 0], line: false });
-    s.add(ball(r * 0.36), "eyes", 0xffffff, [k * x + 0.009, tall * 0.42, z + 0.012], {
-      glow: 1,
-      line: false,
-    });
-  }
-}
+/** 顔の中心の高さ（頭の骨から） */
+const FACE_Y = 0.15;
+const HEAD = skull(0.19, 0.18, 0.178);
 
-function face(s, { skin = SKIN, brow = null, blush = true, mouth = true, ear = "round" } = {}) {
-  s.add(ball(0.19, 0.18, 0.178), "head", skin, [0, 0.15, 0]);
-  eyes(s);
+/**
+ * 頭と顔。表情のもとになる目つき・眉・口の形をキャラクターごとに選ぶ。
+ * @param {{skin?:number, blush?:boolean, ear?:"round"|"elf"|null, eye?:object,
+ *          brow?:number|null, brows?:object, mouth?:object|null}} o
+ *   eye / brows / mouth の中身は faces.js。mouth が null なら口を描かない（ひげなどで隠れるとき）
+ */
+function face(s, { skin = SKIN, blush = true, ear = "round", eye = {}, brow = null, brows = {}, mouth = {} } = {}) {
+  s.add(HEAD.geometry(), "head", skin, [0, FACE_Y, 0]);
+  drawEyes(s, HEAD, eye);
+  if (brow !== null) drawBrows(s, HEAD, brow, brows);
+  if (mouth) drawMouths(s, HEAD, mouth);
+  drawNose(s, HEAD, skin);
+  if (blush) drawCheeks(s, HEAD, skin);
   for (const [, k] of SIDES) {
-    if (blush) {
-      s.add(ball(0.026, 0.015, 0.008), "head", mix(skin, 0xff5a5a, 0.42), [k * 0.112, 0.1, 0.143], {
-        rot: [0, k * 0.62, 0],
-        line: false,
-      });
-    }
-    if (brow !== null) {
-      s.add(rbox(0.058, 0.014, 0.012), "head", brow, [k * 0.072, 0.212, 0.158], {
-        rot: [0, k * 0.4, k * 0.22],
-        line: false,
-      });
-    }
     if (ear === "round") s.add(ball(0.034, 0.042, 0.022), "head", skin, [k * 0.186, 0.14, 0]);
     if (ear === "elf") {
       s.add(tube([[0, 0, 0], [k * 0.06, 0.03, -0.02], [k * 0.13, 0.07, -0.05]], [0.034, 0.024, 0.004], { flat: 0.6 }), "head", skin, [k * 0.172, 0.13, 0]);
     }
   }
-  if (mouth) {
-    s.add(ball(0.017, 0.009, 0.008), "head", 0x8a3b3b, [0, 0.078, 0.166], { line: false });
+}
+
+/** 暗い奥で光るだけの目。面を閉じた兜と、石のゴーレム */
+const lampEyes = (s, z, color, { x = 0.056, w = 0.024, h = 0.02, y = -0.005, slant = 0 } = {}) =>
+  drawEyes(s, flatFace(z), { x, y, w, h, slant, lid: 0.02, lamp: color });
+
+const VISOR_LAMP = { mine: 0x7fe6ff, foe: 0xff4a30 };
+const RUNE_LAMP = { mine: 0x6af0e0, foe: 0xff5a3a };
+
+/** 口ひげと、口の下から垂れるあごひげ。口は隠さない */
+function beard(s, color, { len = 0.15, wide = 0.074, curl = 0.012 } = {}) {
+  s.add(tube([[0, -0.012, 0.12], [0, -0.02 - len * 0.35, 0.15], [0, -0.012 - len, 0.115]], [wide, wide * 0.95, 0.012], { seg: 12, steps: 7, flat: 1.25 }), "head", color);
+  for (const [, k] of SIDES) {
+    s.add(tube([[k * 0.18, 0.115, 0.02], [k * 0.155, 0.032, 0.078], [k * 0.06, -0.012, 0.124]], [0.022, 0.038, 0.046], { seg: 8, steps: 6 }), "head", color);
+    if (curl !== null) {
+      s.add(tube([[k * 0.004, 0.103, 0.172], [k * 0.045, 0.096, 0.174], [k * 0.092, 0.098 + curl, 0.156]], [0.014, 0.018, 0.004], { seg: 7, steps: 6 }), "head", color);
+    }
   }
 }
 
 /** 髪。頭より一回り大きい球を後ろへずらしてかぶせ、前髪の束を足す */
 function hair(s, color, { fringe = 5, back = 0, spiky = false } = {}) {
-  s.add(ball(0.2, 0.19, 0.187), "head", color, [0, 0.178, -0.03]);
+  s.add(ball(0.2, 0.19, 0.187, 26), "head", color, [0, 0.178, -0.03]);
   for (let i = 0; i < fringe; i++) {
     const t = fringe > 1 ? i / (fringe - 1) - 0.5 : 0;
     const x = t * 0.27;
     const z = Math.sqrt(Math.max(0, 0.034 - x * x));
-    s.add(tube([[x * 0.6, 0.33, 0.07], [x, 0.28, z - 0.01], [x * 1.12, 0.205 + Math.abs(t) * -0.05, z + 0.012]], [0.045, 0.04, 0.008], { seg: 6 }), "head", color);
+    s.add(tube([[x * 0.6, 0.33, 0.07], [x, 0.29, z - 0.008], [x * 1.14, 0.236 + Math.abs(t) * -0.1, z + 0.008]], [0.045, 0.04, 0.008], { seg: 6 }), "head", color);
   }
   if (back) {
     // うしろ髪。頭の動きに少し遅れてなびく
@@ -204,13 +211,13 @@ function cape(s, color, { width = 0.16, len = 0.34, lining = null, collar = null
 
 /** 顔の出る兜。頭の後ろ半分と額を覆う */
 function helmet(s, color, { trim = GOLD, visor = false } = {}) {
-  s.add(ball(0.212, 0.2, 0.2), "head", color, [0, 0.182, -0.028]);
+  s.add(ball(0.212, 0.2, 0.2, 28), "head", color, [0, 0.182, -0.028]);
   s.add(ring(0.196, 0.018, 22).scale(1, 0.96, 1), "head", trim, [0, 0.215, 0.012], { rot: [Math.PI / 2 - 0.42, 0, 0] });
   if (visor) {
     // 面を閉じた兜。暗い隙間の奥で目だけが光る
     s.add(ball(0.2, 0.178, 0.19), "head", color, [0, 0.135, 0.006]);
     s.add(rbox(0.25, 0.07, 0.05, 0.02), "head", 0x120e1a, [0, 0.15, 0.17], { line: false });
-    eyes(s, { x: 0.056, r: 0.024, tall: 0.02, turn: 0.2, z: 0.034, color: "visorEye" });
+    lampEyes(s, 0.197, VISOR_LAMP, { slant: 0.25 });
     s.add(rbox(0.026, 0.12, 0.03, 0.01), "head", trim, [0, 0.09, 0.19]);
   }
 }
@@ -234,7 +241,7 @@ function horns(s, color, { r = 0.04, size = 1, x = 0.12, y = 0.27, curl = 0.4 } 
 }
 
 function hood(s, color, { trim = null, peak = 0 } = {}) {
-  s.add(ball(0.222, 0.212, 0.208), "head", color, [0, 0.17, -0.035]);
+  s.add(ball(0.222, 0.212, 0.208, 28), "head", color, [0, 0.17, -0.035]);
   if (trim !== null) s.add(ring(0.19, 0.02, 22).scale(1, 0.98, 1), "head", trim, [0, 0.175, 0.062], { rot: [-0.16, 0, 0] });
   if (peak) s.add(tube([[0, 0.3, -0.08], [0, 0.36, -0.17], [0, 0.31, -0.17 - peak]], [0.12, 0.075, 0.008]), "head", color);
   // 肩にかかる裾
@@ -339,7 +346,7 @@ const CHARACTERS = {
   pawn: {
     attack: "thrust", skill: "raise", stance: "spear", trail: "stab",
     make(s, c) {
-      face(s, { brow: 0x6b4a33 });
+      face(s, { eye: { iris: 0x8a5426, lid: 0.03 }, brow: 0x6b4a33, brows: { tilt: 0.2 } });
       // ポーンの丸い頭を、そのまま兜にする
       helmet(s, lighter(c, 0.15), { trim: GOLD });
       s.add(ball(0.05), "head", GOLD, [0, 0.4, -0.03]);
@@ -354,10 +361,10 @@ const CHARACTERS = {
     attack: "slash", skill: "leapCut", stance: "sword", trail: "cut",
     rig: { leg: 0.22 },
     make(s, c) {
-      face(s, { brow: DARK });
+      face(s, { eye: { iris: 0x2f6fb8, slant: 0.16, lid: 0.1 }, brow: DARK, brows: { tilt: 0.42 }, mouth: { shape: "flat" } });
       // 馬の頭をかたどった兜
       const coat = lighter(c, 0.25);
-      s.add(ball(0.21, 0.2, 0.2), "head", coat, [0, 0.185, -0.03]);
+      s.add(ball(0.21, 0.2, 0.2, 28), "head", coat, [0, 0.185, -0.03]);
       s.add(tube([[0, 0.3, 0.02], [0, 0.35, 0.13], [0, 0.29, 0.27]], [0.13, 0.1, 0.075], { seg: 12 }), "head", coat);
       s.add(ball(0.078, 0.062, 0.05), "head", WHITE, [0, 0.28, 0.285]);
       for (const [, k] of SIDES) {
@@ -380,7 +387,7 @@ const CHARACTERS = {
   bishop: {
     gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["holy", 0xffe9a8], muzzle: ["handR", [0, 0.5, 0]],
     make(s, c) {
-      face(s, { brow: 0xb9a68c });
+      face(s, { eye: { iris: 0x5c8f3f, slant: -0.12, lid: 0.12 }, brow: 0xb9a68c, brows: { tilt: -0.12, arch: 0.009 } });
       hair(s, 0xe9dcc0, { fringe: 4 });
       // 司教帽
       const mitre = [[-0.15, -0.02], [-0.17, 0.1], [0, 0.32], [0.17, 0.1], [0.15, -0.02]];
@@ -417,7 +424,7 @@ const CHARACTERS = {
       }
       s.add(cyl(0.18, 0.18, 0.01, 18), "head", dark, [0, 0.327, 0], { line: false });
       s.add(rbox(0.24, 0.085, 0.05, 0.02), "head", 0x17110f, [0, 0.16, 0.155], { line: false });
-      eyes(s, { x: 0.056, r: 0.024, tall: 0.026, turn: 0.15, z: 0.02, color: "visorEye" });
+      lampEyes(s, 0.183, VISOR_LAMP, { y: 0.01, w: 0.026, h: 0.028 });
       // 石積みの目地
       for (const [x, y, z, ry] of [[0.12, 0.06, 0.135, 0.72], [-0.13, 0.08, 0.125, -0.8], [0.1, 0.2, -0.155, 2.6], [-0.09, 0.1, -0.158, -2.6], [0, 0.05, -0.18, 0]]) {
         s.add(rbox(0.09, 0.045, 0.02, 0.008), "head", darker(stone, 0.18), [x, y, z], { rot: [0, ry, 0], line: false });
@@ -435,7 +442,7 @@ const CHARACTERS = {
     rig: { leg: 0.24, torso: 0.19 },
     make(s, c) {
       const hairColor = 0x5a2344;
-      face(s, { brow: hairColor });
+      face(s, { eye: { iris: 0x8a3fb0, slant: 0.2, lash: 1.5, lid: 0.08 }, brow: hairColor, brows: { tilt: 0.18, arch: 0.01, thick: 0.01 }, mouth: { shape: "smirk", color: 0xb8324a } });
       hair(s, hairColor, { fringe: 5, back: 0.34 });
       crown(s, GOLD, { y: 0.36, r: 0.12, points: 7, h: 0.09, jewel: c });
       for (const [, k] of SIDES) s.add(ball(0.017), "head", GOLD, [k * 0.192, 0.095, 0.02], { line: false });
@@ -458,14 +465,10 @@ const CHARACTERS = {
     attack: "smash", skill: "raise", stance: "mace", trail: "crush", size: 1.04,
     rig: { leg: 0.19, torso: 0.22, wide: 0.02 },
     make(s, c) {
-      const beard = 0xf4ecdc;
-      face(s, { brow: beard, mouth: false });
-      hair(s, beard, { fringe: 0, back: 0.14 });
-      // 立派な髭
-      s.add(tube([[0, 0.1, 0.12], [0, 0.02, 0.165], [0, -0.1, 0.13]], [0.1, 0.095, 0.02], { seg: 10, flat: 1.25 }), "head", beard);
-      for (const [, k] of SIDES) {
-        s.add(tube([[k * 0.005, 0.085, 0.178], [k * 0.05, 0.075, 0.185], [k * 0.1, 0.1, 0.165]], [0.022, 0.022, 0.005], { seg: 6 }), "head", beard);
-      }
+      const white = 0xf4ecdc;
+      face(s, { eye: { iris: 0x6a4526, lid: 0.13, slant: 0.06 }, brow: darker(white, 0.3), brows: { tilt: 0.3, thick: 0.02, len: 0.037 }, mouth: { shape: "flat" } });
+      hair(s, white, { fringe: 0, back: 0.14 });
+      beard(s, white, { len: 0.13, wide: 0.084, curl: 0.004 });
       crown(s, GOLD, { y: 0.33, r: 0.15, points: 6, h: 0.08 });
       s.add(ball(0.13, 0.09, 0.13), "head", 0xb3263c, [0, 0.35, -0.01]);
       s.add(rbox(0.034, 0.13, 0.034, 0.008), "head", GOLD, [0, 0.47, -0.01]);
@@ -484,7 +487,7 @@ const CHARACTERS = {
   warrior: {
     attack: "slash", skill: "spin", stance: "sword", trail: "cut",
     make(s, c) {
-      face(s, { brow: 0x5d3420 });
+      face(s, { eye: { iris: 0xb5581e, slant: 0.14, lid: 0.07 }, brow: 0x5d3420, brows: { tilt: 0.45, thick: 0.017 }, mouth: { shape: "grin" } });
       hair(s, 0x8a4b26, { spiky: true });
       s.add(ring(0.193, 0.024, 22).scale(1, 0.96, 1), "head", c, [0, 0.23, -0.008], { rot: [Math.PI / 2 - 0.12, 0, 0] });
       for (const [, k] of SIDES) {
@@ -520,7 +523,7 @@ const CHARACTERS = {
     bow: true,
     make(s, c) {
       const leaf = darker(c, 0.35);
-      face(s, { brow: 0xc99a3a, ear: "elf" });
+      face(s, { eye: { iris: 0x3c9a4e, slant: 0.16, lash: 1.2 }, brow: 0xc99a3a, brows: { tilt: 0.2 }, ear: "elf" });
       hair(s, 0xf0c860, { fringe: 5 });
       hood(s, leaf, { peak: 0.1 });
       s.add(tube([[0, 0, 0], [0.03, 0.09, -0.02], [0.02, 0.2, -0.08]], [0.012, 0.028, 0.004], { flat: 0.4, seg: 6 }), "head", 0xffe08a, [0.17, 0.27, -0.03]);
@@ -544,7 +547,7 @@ const CHARACTERS = {
   cleric: {
     gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["holy", 0x8affd8], muzzle: ["handR", [0, 0.48, 0]],
     make(s, c) {
-      face(s, { brow: 0xd9a25a });
+      face(s, { eye: { iris: 0x2f9aa8, slant: -0.14, lash: 1.3, lid: 0.04 }, brow: 0xd9a25a, brows: { tilt: -0.2, arch: 0.01, thick: 0.01 }, mouth: { w: 0.028 } });
       hair(s, 0xf2c078, { fringe: 5, back: 0.16 });
       // 頭巾
       s.add(ball(0.216, 0.2, 0.2), "head", WHITE, [0, 0.195, -0.045]);
@@ -569,10 +572,10 @@ const CHARACTERS = {
   wizard: {
     gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["fire", 0xff8a3c], muzzle: ["handR", [0, 0.5, 0]],
     make(s, c) {
-      const beard = 0xe9e4f2;
-      face(s, { brow: beard, mouth: false });
-      hair(s, beard, { fringe: 0, back: 0.1 });
-      s.add(tube([[0, 0.09, 0.13], [0, -0.02, 0.17], [0, -0.17, 0.14]], [0.09, 0.075, 0.008], { seg: 10 }), "head", beard);
+      const white = 0xe9e4f2;
+      face(s, { eye: { iris: 0x3f6fc4, lid: 0.1, slant: -0.12 }, brow: darker(white, 0.25), brows: { tilt: -0.1, arch: 0.01, thick: 0.02, len: 0.037 }, mouth: { w: 0.02 } });
+      hair(s, white, { fringe: 0, back: 0.1 });
+      beard(s, white, { len: 0.22, curl: -0.03 });
       // 先の折れた大きな帽子
       s.add(lathe([[0, 0.05], [0.15, 0.05], [0.29, -0.005], [0.31, -0.02], [0.28, -0.028], [0.13, 0.0]], 20), "head", c, [0, 0.26, -0.03], { rot: [-0.2, 0, 0] });
       s.add(tube([[0, 0.28, -0.03], [0, 0.4, -0.06], [0.03, 0.52, -0.12], [0.12, 0.56, -0.2]], [0.175, 0.125, 0.065, 0.012], { seg: 14 }), "head", c);
@@ -595,7 +598,7 @@ const CHARACTERS = {
     attack: "dual", skill: "dual", stance: "dagger", trail: "cut", size: 0.96,
     make(s, c) {
       const cloth_ = darker(c, 0.45);
-      face(s, { brow: 0x4a3326 });
+      face(s, { eye: { iris: 0xb8801e, slant: 0.18, lid: 0.13 }, brow: 0x4a3326, brows: { tilt: 0.25 }, mouth: { shape: "smirk" } });
       hair(s, 0x6b4630, { fringe: 5 });
       // バンダナ
       s.add(ball(0.208, 0.15, 0.194), "head", c, [0, 0.245, -0.03]);
@@ -616,10 +619,10 @@ const CHARACTERS = {
     rig: { leg: 0.22, torso: 0.21 },
     make(s, c) {
       const scale = darker(c, 0.35);
-      face(s, { brow: DARK, blush: false });
+      face(s, { eye: { iris: 0x3b74d0, slant: 0.22, lid: 0.13 }, brow: DARK, brows: { tilt: 0.4 }, blush: false, mouth: { shape: "flat" } });
       hair(s, 0x2b3550, { fringe: 3, back: 0.2 });
       // 竜の頭の兜。上あごが庇になる
-      s.add(ball(0.215, 0.195, 0.205), "head", c, [0, 0.2, -0.03]);
+      s.add(ball(0.215, 0.195, 0.205, 28), "head", c, [0, 0.2, -0.03]);
       s.add(tube([[0, 0.31, 0.04], [0, 0.325, 0.16], [0, 0.265, 0.27]], [0.12, 0.095, 0.05], { seg: 10, flat: 1.1 }), "head", c);
       for (const [, k] of SIDES) {
         s.add(ball(0.026, 0.02, 0.026), "head", 0xffd23f, [k * 0.085, 0.365, 0.14], { glow: 0.8 });
@@ -644,10 +647,9 @@ const CHARACTERS = {
       const suit = mix(c, 0x1c1a2c, 0.25);
       const scarf = 0xe0364a;
       // 目元だけ出した頭巾
-      s.add(ball(0.186, 0.176, 0.172), "head", SKIN, [0, 0.15, 0]);
-      eyes(s);
-      s.add(ball(0.206, 0.196, 0.194), "head", suit, [0, 0.188, -0.036]);
-      s.add(ball(0.196, 0.125, 0.187), "head", suit, [0, 0.062, 0.0]);
+      face(s, { eye: { iris: 0xa8322e, slant: 0.24, lid: 0.15 }, brow: DARK, brows: { tilt: 0.45 }, blush: false, ear: null, mouth: null });
+      s.add(ball(0.206, 0.196, 0.194, 28), "head", suit, [0, 0.188, -0.036]);
+      s.add(ball(0.196, 0.125, 0.187, 28), "head", suit, [0, 0.062, 0.0]);
       s.add(rbox(0.2, 0.06, 0.03, 0.01), "head", STEEL, [0, 0.262, 0.146], { rot: [-0.45, 0, 0] });
       s.add(ball(0.05), "head", suit, [0, 0.33, -0.16]);
       s.add(tube([[0, 0.33, -0.17], [0, 0.38, -0.24], [0, 0.28, -0.32]], [0.03, 0.05, 0.005], { seg: 6 }), "head", DARK);
@@ -669,10 +671,9 @@ const CHARACTERS = {
     rig: { leg: 0.2, torso: 0.22, wide: 0.05 },
     make(s, c) {
       const fur = 0x6b4a36;
-      face(s, { skin: TAN, brow: c, blush: false });
+      face(s, { skin: TAN, eye: { iris: 0xc28a1a, slant: 0.22, lid: 0.1, h: 0.044 }, brow: c, brows: { tilt: 0.6, thick: 0.021 }, blush: false, mouth: { shape: "grin", w: 0.027 } });
       hair(s, c, { spiky: true, fringe: 3, back: 0.2 });
-      s.add(tube([[0, 0.08, 0.13], [0, 0.0, 0.16], [0, -0.09, 0.12]], [0.085, 0.08, 0.012], { seg: 9 }), "head", c);
-      for (const [, k] of SIDES) s.add(fang(0.012, 0.04).rotateX(Math.PI), "head", WHITE, [k * 0.035, 0.085, 0.172], { line: false });
+      beard(s, c, { len: 0.13, wide: 0.08, curl: null });
       s.add(ring(0.19, 0.026, 22), "head", IRON, [0, 0.24, -0.015], { rot: [Math.PI / 2 - 0.1, 0, 0] });
       horns(s, 0xf0e2c4, { size: 1.15, x: 0.17, y: 0.26 });
       body(s, { top: TAN, tunic: fur, pants: darker(c), sleeve: TAN, glove: LEATHER, boots: fur, trim: LEATHER, fat: 0.32, belt: LEATHER });
@@ -697,7 +698,7 @@ const CHARACTERS = {
   sniper: {
     attack: "gun", skill: "gun", stance: "gun", shot: ["bullet", 0xffd08a], muzzle: ["handR", [0, 0.56, 0]],
     make(s, c) {
-      face(s, { brow: 0x4f3423 });
+      face(s, { eye: { iris: 0x4a8a5a, slant: 0.14, lid: 0.15, only: 1 }, brow: 0x4f3423, brows: { tilt: 0.3 }, mouth: { shape: "smirk" } });
       hair(s, 0xb5652f, { fringe: 3, back: 0.12 });
       // 片目の照準器
       s.add(cyl(0.04, 0.045, 0.05, 12), "head", LEATHER, [-0.072, 0.147, 0.18], { rot: [Math.PI / 2, 0, 0.38] });
@@ -725,7 +726,7 @@ const CHARACTERS = {
     rig: { extra: { pet: { parent: "chest", at: [-0.27, 0.62, 0.05] } } },
     make(s, c) {
       const deep = darker(c, 0.5);
-      face(s, { brow: 0x6d5a86 });
+      face(s, { eye: { iris: 0x8b4fd0, slant: 0.08, lid: 0.13, lash: 1.2 }, brow: 0x6d5a86, brows: { tilt: 0.05 }, mouth: { shape: "flat" } });
       hair(s, 0xe8dcf6, { fringe: 5 });
       hood(s, deep, { trim: GOLD, peak: 0.06 });
       for (const [, k] of SIDES) s.add(cone(0.05, 0.12, 6), "head", deep, [k * 0.13, 0.385, -0.05], { rot: [-0.1, 0, -k * 0.45] });
@@ -752,7 +753,7 @@ const CHARACTERS = {
     attack: "strum", skill: "strum", stance: "lute", shot: ["note", 0xff9ab0], muzzle: ["chest", [0, 0.05, 0.22]],
     make(s, c) {
       const deep = darker(c, 0.35);
-      face(s, { brow: 0xa8763a });
+      face(s, { eye: { iris: 0x4f9a3c, slant: -0.05, lid: 0.03 }, brow: 0xa8763a, brows: { y: 0.066, tilt: -0.1, arch: 0.012 }, mouth: { shape: "open", w: 0.026 } });
       hair(s, 0xe0a850, { fringe: 5, back: 0.16 });
       // 羽根つきの帽子
       s.add(ball(0.215, 0.085, 0.205), "head", c, [0, 0.31, -0.02], { rot: [-0.12, 0, 0.16] });
@@ -775,7 +776,7 @@ const CHARACTERS = {
     make(s, c) {
       const deep = 0x4c86c6;
       const ice = 0xd8f8ff;
-      face(s, { brow: 0x9fb8dc });
+      face(s, { eye: { iris: 0x3f9fe0, slant: 0.12, lid: 0.12, lash: 1.3 }, brow: 0x9fb8dc, brows: { tilt: 0.12, thick: 0.01 }, mouth: { shape: "frown", w: 0.02 } });
       hair(s, 0xeaf6ff, { fringe: 5, back: 0.32 });
       // 氷の冠
       for (let i = 0; i < 7; i++) {
@@ -826,18 +827,19 @@ const CHARACTERS = {
       const pale = lighter(c, 0.6);
       const deep = darker(c, 0.4);
       beastBody(s, { fur, belly: pale, paw: pale, girth: 0.128, haunch: 0.112, leg: 0.045, mane: pale });
-      s.add(ball(0.155, 0.142, 0.145), "head", fur);
+      const head = skull(0.155, 0.142, 0.145, { chin: 0 });
+      s.add(head.geometry(18), "head", fur);
       for (const [, k] of SIDES) {
         s.add(tube([[0, 0, 0], [k * 0.07, -0.02, -0.02], [k * 0.11, -0.05, -0.06]], [0.065, 0.045, 0.006], { seg: 6 }), "head", pale, [k * 0.085, -0.04, 0.02]);
         s.add(cone(0.055, 0.15, 5), "head", fur, [k * 0.085, 0.16, -0.03], { rot: [-0.12, 0, -k * 0.18] });
         s.add(cone(0.03, 0.1, 4), "head", 0xd98a94, [k * 0.085, 0.147, -0.008], { rot: [-0.12, 0, -k * 0.18], line: false });
-        s.add(ball(0.035, 0.024, 0.02), "head", pale, [k * 0.055, 0.075, 0.118], { line: false });
       }
       s.add(tube([[0, 0, 0], [0, -0.008, 0.07], [0, -0.012, 0.13]], [0.07, 0.056, 0.042], { seg: 9 }), "head", pale, [0, -0.015, 0.09]);
       s.add(ball(0.026, 0.02, 0.02), "head", DARK, [0, -0.002, 0.255], { line: false });
       s.add(tube([[0, 0, 0], [0, -0.004, 0.11]], [0.048, 0.03], { seg: 8 }), "jaw", pale);
       for (const [, k] of SIDES) s.add(fang(0.012, 0.045), "head", 0xffffff, [k * 0.028, -0.055, 0.205], { line: false });
-      eyes(s, { x: 0.066, r: 0.022, tall: 0.03, turn: 0.45, z: 0.126, color: "beastEye" });
+      drawEyes(s, head, { x: 0.074, y: 0.034, w: 0.029, h: 0.035, slant: 0.32, lid: 0.12, lash: 0.6, iris: 0xd99a1a });
+      drawBrows(s, head, pale, { x: 0.066, y: 0.078, len: 0.024, tilt: 0.5, thick: 0.02 });
       // 背のたてがみ
       for (let i = 0; i < 4; i++) {
         s.add(tube([[0, 0, 0], [0, 0.04, -0.06], [0, 0.02, -0.13]], [0.05, 0.036, 0.005], { seg: 6 }), i < 2 ? "chest" : "hips", deep, [0, 0.13 - i * 0.004, i < 2 ? 0.05 - i * 0.09 : 0.14 - (i - 2) * 0.09]);
@@ -853,16 +855,18 @@ const CHARACTERS = {
     make(s, c) {
       const pale = lighter(c, 0.45);
       beastBody(s, { fur: c, belly: pale, paw: darker(c, 0.3), girth: 0.19, haunch: 0.185, leg: 0.074 });
-      s.add(ball(0.175, 0.16, 0.16), "head", c);
+      const head = skull(0.175, 0.16, 0.16, { chin: 0 });
+      s.add(head.geometry(18), "head", c);
       for (const [, k] of SIDES) {
         s.add(ball(0.06, 0.06, 0.04), "head", c, [k * 0.13, 0.13, -0.02]);
         s.add(ball(0.036, 0.036, 0.02), "head", 0xe0a48a, [k * 0.13, 0.13, 0.015], { line: false });
-        s.add(ball(0.03, 0.018, 0.01), "head", mix(c, 0xff5a5a, 0.4), [k * 0.12, -0.04, 0.113], { rot: [0, k * 0.8, 0], line: false });
       }
       s.add(ball(0.085, 0.068, 0.08), "head", pale, [0, -0.03, 0.13]);
       s.add(ball(0.035, 0.024, 0.02), "head", DARK, [0, 0.008, 0.207], { line: false });
       s.add(ball(0.06, 0.035, 0.06), "jaw", pale, [0, -0.025, 0.045]);
-      eyes(s, { x: 0.07, r: 0.02, tall: 0.026, turn: 0.4, z: 0.142, color: "beastEye" });
+      drawCheeks(s, head, c, { x: 0.122, y: -0.032 });
+      drawEyes(s, head, { x: 0.082, y: 0.034, w: 0.027, h: 0.034, lid: 0.05, lash: 0.4, iris: 0x7a4a22 });
+      drawBrows(s, head, darker(c, 0.45), { x: 0.08, y: 0.082, len: 0.024, tilt: 0.35, thick: 0.017 });
       // 額の傷と、首の月の輪
       s.add(rbox(0.012, 0.07, 0.01, 0.004), "head", 0xf6c9b0, [0.05, 0.1, 0.125], { rot: [-0.6, 0, 0.4], line: false });
       s.add(tube([[-0.1, 0.03, 0], [0, -0.03, 0.045], [0.1, 0.03, 0]], [0.008, 0.026, 0.008], { seg: 6 }), "chest", 0xfff0d0, [0, -0.01, 0.2], { line: false });
@@ -883,13 +887,14 @@ const CHARACTERS = {
       const wing = darker(c, 0.15);
       beastBody(s, { fur: c, belly: lighter(c, 0.4), paw: 0xf0a030, girth: 0.125, haunch: 0.118, leg: 0.045, mane: feather });
       s.add(tube([[0, 0.05, 0.0], [0, 0.13, 0.06], [0, 0.2, 0.1]], [0.12, 0.11, 0.1], { seg: 10 }), "chest", feather);
-      s.add(ball(0.145, 0.138, 0.14), "head", feather);
+      const head = skull(0.145, 0.138, 0.14, { chin: 0 });
+      s.add(head.geometry(18), "head", feather);
       // くちばし
       s.add(tube([[0, 0.01, 0], [0, 0.015, 0.09], [0, -0.06, 0.145]], [0.062, 0.046, 0.006], { seg: 8 }), "head", 0xf5a623, [0, -0.02, 0.1]);
       s.add(tube([[0, 0, 0], [0, -0.012, 0.07]], [0.034, 0.01], { seg: 6 }), "jaw", 0xd98a1a, [0, -0.005, 0.03]);
-      eyes(s, { x: 0.075, r: 0.022, tall: 0.03, turn: 0.55, z: 0.118, color: "beastEye" });
+      drawEyes(s, head, { x: 0.076, y: 0.018, w: 0.029, h: 0.036, slant: 0.34, lid: 0.16, lash: 0.6, iris: 0xe0a010 });
+      drawBrows(s, head, wing, { x: 0.074, y: 0.06, len: 0.034, tilt: 0.55, thick: 0.02 });
       for (const [, k] of SIDES) {
-        s.add(rbox(0.07, 0.018, 0.02, 0.006), "head", wing, [k * 0.075, 0.045, 0.122], { rot: [0, k * 0.5, -k * 0.35], line: false });
         s.add(tube([[0, 0, 0], [k * 0.03, 0.07, -0.06], [k * 0.05, 0.1, -0.15]], [0.034, 0.03, 0.004], { flat: 0.5, seg: 6 }), "head", c, [k * 0.075, 0.1, -0.04]);
       }
       s.add(tube([[0, 0, 0], [0, 0.07, -0.05], [0, 0.07, -0.15]], [0.04, 0.036, 0.005], { flat: 0.6, seg: 6 }), "head", wing, [0, 0.12, -0.03]);
@@ -915,9 +920,7 @@ const CHARACTERS = {
     rig: { leg: 0.14, torso: 0.15 },
     make(s, c) {
       const deep = darker(c, 0.4);
-      face(s, { skin: c, brow: deep, blush: false, ear: "elf" });
-      s.add(ball(0.045, 0.014, 0.01), "head", 0x4a1220, [0, 0.075, 0.164], { line: false });
-      for (const [, k] of SIDES) s.add(fang(0.011, 0.03), "head", WHITE, [k * 0.026, 0.066, 0.172], { line: false });
+      face(s, { skin: c, eye: { iris: 0xd9a400, white: 0xfff3c4, slant: 0.28, h: 0.046 }, brow: deep, brows: { tilt: 0.5, thick: 0.016 }, blush: false, ear: "elf", mouth: { shape: "cat", w: 0.032, fangs: true, color: 0x4a1220 } });
       horns(s, 0x3a2233, { size: 0.85, r: 0.036, x: 0.1, y: 0.28, curl: 0.2 });
       s.add(tube([[0, 0.31, 0.02], [0, 0.38, -0.03], [0, 0.4, -0.12]], [0.05, 0.04, 0.005], { seg: 6 }), "head", deep);
       body(s, { top: c, tunic: deep, pants: c, sleeve: c, glove: c, boots: deep, belt: deep });
@@ -935,7 +938,7 @@ const CHARACTERS = {
       const night = 0x3a2350;
       const hairColor = 0xf09ad0;
       // 夜会服の小悪魔。長い髪とリボン、コウモリの翼
-      face(s, { brow: 0xb85a96, ear: "elf" });
+      face(s, { eye: { iris: 0xd03a8a, slant: 0.18, lash: 1.5 }, brow: 0xb85a96, brows: { tilt: 0.15, arch: 0.01, thick: 0.01 }, ear: "elf", mouth: { shape: "cat", fangs: true, w: 0.026 } });
       hair(s, hairColor, { fringe: 5 });
       for (const [, k] of SIDES) {
         s.add(tube([[0, 0, 0], [k * 0.09, 0.03, -0.02], [k * 0.13, -0.1, -0.03], [k * 0.09, -0.25, -0.02]], [0.05, 0.062, 0.052, 0.006]), "head", hairColor, [k * 0.15, 0.24, -0.05]);
@@ -963,7 +966,7 @@ const CHARACTERS = {
       const armor = 0x3a3248;
       const pale = 0xb9a7c9;
       const blood = mix(c, 0xe02a4a, 0.45);
-      face(s, { skin: pale, brow: DARK, blush: false, ear: "elf" });
+      face(s, { skin: pale, eye: { iris: 0xc4142c, slant: 0.28, lid: 0.17 }, brow: DARK, brows: { tilt: 0.5 }, blush: false, ear: "elf", mouth: { shape: "smirk", fangs: true, color: 0x4a1a2c } });
       hair(s, 0xe9e2ee, { fringe: 4, back: 0.3 });
       // 大きく反った角
       for (const [, k] of SIDES) {
@@ -995,7 +998,7 @@ const CHARACTERS = {
       const rune = 0x6af0e0;
       s.add(rbox(0.26, 0.22, 0.23, 0.06), "head", c, [0, 0.1, 0.02]);
       s.add(rbox(0.28, 0.07, 0.1, 0.025), "head", deep, [0, 0.175, 0.1]);
-      eyes(s, { x: 0.06, r: 0.03, tall: 0.03, turn: 0, z: -0.022, color: "runeEye" });
+      lampEyes(s, 0.137, RUNE_LAMP, { x: 0.06, w: 0.03, h: 0.032, y: -0.034 });
       s.add(ball(0.11, 0.035, 0.09), "head", moss, [0.02, 0.21, -0.02]);
       s.add(tube([[0, 0, 0], [0.01, 0.06, 0]], [0.01, 0.008], { seg: 5 }), "head", moss, [0.03, 0.235, 0]);
       for (const [, k] of SIDES) s.add(ball(0.03, 0.012, 0.02), "head", moss, [0.04 + k * 0.026, 0.3, 0], { rot: [0, 0, k * 0.5] });
@@ -1027,20 +1030,14 @@ function painter(team) {
   const enemy = team === "enemy";
   const shade = new THREE.Color(0x3a1030);
   const hsl = {};
-  const EYES = {
-    eye: enemy ? [0xff3524, 0.95] : [0x2a2038, 0],
-    visorEye: enemy ? [0xff4a30, 1] : [0x7fe6ff, 1],
-    beastEye: enemy ? [0xff3524, 0.95] : [0x241c30, 0],
-    runeEye: enemy ? [0xff5a3a, 1] : [0x6af0e0, 1],
-  };
   return (raw) => {
-    if (EYES[raw]) return { color: new THREE.Color(EYES[raw][0]), glow: EYES[raw][1] };
+    if (raw.mine !== undefined) return new THREE.Color(enemy ? raw.foe : raw.mine);
     const color = new THREE.Color(raw);
     if (enemy) {
       color.getHSL(hsl);
       color.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), hsl.l * 0.74).lerp(shade, 0.2);
     }
-    return { color };
+    return color;
   };
 }
 

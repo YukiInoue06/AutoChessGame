@@ -2,6 +2,7 @@
  * キャラクターの骨を動かす。
  *
  * 構え（STANCES）に、待機・歩き・攻撃・スキル・被弾の動きを重ねて毎フレームの姿勢を決める。
+ * 表情（MOODS）も、いまの出来事に合わせてここで切り替える。
  * 攻撃は「当たる瞬間」を時刻 0 とし、負の時間で振りかぶり、正の時間で戻る。
  * 振りかぶりは戦闘側の残り時間に合わせて進めるので、ダメージと刃の当たりがずれない。
  *
@@ -13,6 +14,7 @@
  */
 
 import * as THREE from "three";
+import { FACE_PARTS } from "./faces.js";
 import { toonMaterial, outlineMaterial } from "./toon.js";
 
 const flipSide = (name) => name.replace(/[LR]$/, (s) => (s === "L" ? "R" : "L"));
@@ -420,6 +422,15 @@ const TAU = Math.PI * 2;
 const STEP_IN = 0.5;
 const compiled = new Map();
 
+/** 気分ごとの、目と眉。口は気分と同じ名前の骨に付いている */
+const MOODS = {
+  calm: { eyes: "eyes", brow: 0 },
+  shout: { eyes: "eyes", brow: 1 },
+  joy: { eyes: "joy", brow: -0.7 },
+  pain: { eyes: "pain", brow: 0.5 },
+  dizzy: { eyes: "dizzy", brow: -1 },
+};
+
 /** 構えと動きをまとめて用意する（ユニットの種類ごとに1度だけ） */
 function movesOf(def) {
   const id = `${def.stance}/${def.attack}/${def.skill}`;
@@ -482,6 +493,8 @@ export class Motion {
     this.stunned = 0;
     this.blinkIn = 1 + Math.random() * 4;
     this.cheering = false;
+    this.smiling = 0;
+    this.brow = 0;
   }
 
   dispose() {
@@ -551,6 +564,11 @@ export class Motion {
   stun(seconds) {
     this.stunned = Math.max(this.stunned, seconds);
     this.act = null;
+  }
+
+  /** しばらく笑顔を見せる */
+  smile(seconds) {
+    this.smiling = seconds;
   }
 
   // ------------------------------------------------------------ 毎フレーム
@@ -675,7 +693,7 @@ export class Motion {
     for (const ch in cur) if (!(ch in pose)) pose[ch] = 0;
     for (const ch in pose) cur[ch] = (cur[ch] ?? pose[ch]) + (pose[ch] - (cur[ch] ?? pose[ch])) * rate;
     this._apply(cur, elapsed);
-    this._blink(dt, fall);
+    this._express(dt, fall);
   }
 
   _apply(c, elapsed) {
@@ -701,11 +719,38 @@ export class Motion {
     }
   }
 
-  _blink(dt, fall) {
+  /** いまの出来事に合う表情を選び、使う目と口だけを出す */
+  _express(dt, fall) {
     this.blinkIn -= dt;
     if (this.blinkIn < -0.1) this.blinkIn = 2 + Math.random() * 3.5;
-    const shut = this.blinkIn < 0 || this.stunned > 0 || fall > 0 || this.pain > 0.55;
-    this.bones.eyes.scale.y = shut ? 0.12 : 1;
+    this.smiling = Math.max(0, this.smiling - dt);
+
+    const a = this.act;
+    // 振りかぶりの後半から、振り切るまで
+    const effort = a && a.t > -a.wind * 0.6 && a.t < a.rec * 0.55;
+    let mood = "calm";
+    if (fall > 0 || this.stunned > 0) mood = "dizzy";
+    else if (effort) mood = "shout";
+    else if (this.pain > 0.3) mood = "pain";
+    else if (this.cheering || this.smiling > 0) mood = "joy";
+
+    const { bones } = this;
+    const { eyes, brow } = MOODS[mood];
+    const look = eyes === "eyes" && this.blinkIn < 0 ? "shut" : eyes;
+    // 縮めた部品は頭の中へ隠れる
+    for (const name of FACE_PARTS) bones[name].scale.setScalar(name === look || name === mood ? 1 : 0.001);
+
+    // 眉は、下げて寄せる（勇ましい）〜 上げて開く（困り顔・笑顔）
+    this.brow += (brow - this.brow) * (1 - Math.exp(-dt * 26));
+    for (const [side, k] of [["L", 1], ["R", -1]]) {
+      const bone = bones[`brow${side}`];
+      const { at } = this.rig[`brow${side}`];
+      const { at: head } = this.rig.head;
+      const lift = this.brow > 0 ? -0.007 * this.brow : -0.014 * this.brow;
+      bone.rotation.z = k * 0.3 * this.brow;
+      // 頭が丸いぶん、下げるときは前へ、上げるときは奥へ
+      bone.position.set(at[0] - head[0], at[1] - head[1] + lift, at[2] - head[2] - lift * 0.4);
+    }
   }
 
   /**
