@@ -23,7 +23,7 @@ import {
   shopOddsFor,
 } from "../core/game.js";
 import { homeScreen } from "./home.js";
-import { emblem } from "./emblems.js";
+import { emblem, glyph } from "./emblems.js";
 import { lettering } from "./verdict.js";
 
 const $ = (id) => document.getElementById(id);
@@ -343,7 +343,7 @@ export class Hud {
 
     this._pop.innerHTML = `
       <div class="traitpop__head" style="--hue:${trait.color}">
-        <span class="traitpop__icon">${trait.icon}</span>
+        ${emblem(trait.icon, trait.color, "medal")}
         <span class="traitpop__name">${trait.name}</span>
         <span class="traitpop__kind">${trait.kind === "origin" ? "出自" : "職能"}</span>
         <span class="traitpop__count">盤上 ${count}種</span>
@@ -443,7 +443,7 @@ export class Hud {
     // スマホでは名前を隠すので、読み上げ用に残しておく
     li.setAttribute("aria-label", `${trait.name} ${progress}`);
     li.innerHTML = `
-      <span class="trait__icon">${trait.icon}</span>
+      ${emblem(trait.icon, trait.color, "medal")}
       <span class="trait__name">${trait.name}
         <span class="trait__tier">${
           tier ? tier.text : `あと${next.need - count}種で発動`
@@ -537,7 +537,7 @@ export class Hud {
    * 音の配線。
    *   - 最初のタップで AudioContext を作る（自動再生規制のため）
    *   - 押せるものはすべて委譲でタップ音を鳴らす（data-sfx で音を変えられる）
-   *   - 🔊 ボタンで BGM+SE → SEのみ → 消音 と切り替える
+   *   - 音のボタンで BGM+SE → SEのみ → 消音 と切り替える
    */
   _setupSound() {
     const btn = this.el.btnSound;
@@ -563,14 +563,15 @@ export class Hud {
     );
 
     const LABEL = {
-      all: { icon: "🔊", title: "音: BGM + 効果音" },
-      se: { icon: "🔈", title: "音: 効果音のみ" },
-      off: { icon: "🔇", title: "音: 消音" },
+      all: { icon: "soundAll", title: "音: BGM + 効果音" },
+      se: { icon: "soundSe", title: "音: 効果音のみ" },
+      off: { icon: "soundOff", title: "音: 消音" },
     };
     const paint = () => {
       const l = LABEL[this.sound.mode] ?? LABEL.all;
-      btn.textContent = l.icon;
+      btn.innerHTML = glyph(l.icon);
       btn.title = `${l.title}（押すと切替）`;
+      btn.setAttribute("aria-label", l.title);
     };
     btn.dataset.sfx = "off"; // 切替後の状態が分かるよう、押した音は下で鳴らす
     btn.addEventListener("click", () => {
@@ -990,12 +991,12 @@ export class Hud {
         <li><b>「次の相手は ◯◯」</b> — 押すと相手の編成と、相手側で発動している特性が出ます</li>
         <li><b>ホイール / 2本指ピンチ</b> — ズーム（盤の向きは固定です）</li>
         <li><kbd>Space</kbd> — バトル開始 / 速度切替</li>
-        <li><b>🔊</b> — 押すたびに BGM+効果音 → 効果音のみ → 消音 と切り替わります</li>
+        <li><b>${glyph("soundAll")}</b> — 押すたびに BGM+効果音 → 効果音のみ → 消音 と切り替わります</li>
       </ul>
       <h3>ショップとレベル</h3>
       <ul class="helplist">
         <li>ショップの<b>5枠</b>はレベルに応じた確率で抽選されます。ラウンドごとに無料で更新</li>
-        <li><b>予約</b> — 枠の左上の 📍 を押すと、その枠だけリロールとラウンド跨ぎで残せます（1枠のみ）</li>
+        <li><b>予約</b> — 枠の左上の ${pin(false)} を押すと、その枠だけリロールとラウンド跨ぎで残せます（1枠のみ）</li>
         <li><b>盤に出せる人数＝レベル</b>。${XP_BUY_COST}Gで${XP_BUY_AMOUNT}exp買えるほか、ラウンドごとに自動で入ります</li>
         <li>レベルが上がると<b>高コストのユニットが出やすく</b>なります（5コストはレベル7から）</li>
         <li>同じユニットが<b>3体そろうと自動で★アップ</b>。★2が3体そろえば★3になります</li>
@@ -1354,7 +1355,7 @@ export class Hud {
       badge +=
         `<button type="button" class="card__keep" data-act="keep"` +
         ` aria-pressed="${keep}" title="${keep ? "予約をやめる" : "この枠を予約する"}">` +
-        `${keep ? "📌" : "📍"}</button>`;
+        `${pin(keep)}</button>`;
     }
     card.dataset.id = typeId;
     if (shop) {
@@ -1494,6 +1495,9 @@ export class Hud {
     });
   }
 }
+
+/** 予約のピン。予約した枠は赤く灯る */
+const pin = (on) => emblem("pin", on ? "#d8344e" : "#4c4678");
 
 /** 定跡の紋章と名前。選ぶ画面と、選んだあとの一覧で同じものを使う */
 const openingTitle = (o) => `

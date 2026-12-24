@@ -676,7 +676,10 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   background: #ffd05a;
 }
 
-/* 紋章（emblems.js） */
+/* 紋章とメダル（emblems.js） */
+.glyph { display: inline-block; width: 1.5em; height: 1.5em; margin: -0.3em 0; vertical-align: middle; }
+#btnSound .glyph { width: 20px; height: 20px; margin: -4px; }
+.overlay li .emblem { display: inline-block; width: 20px; height: 20px; margin: -5px 1px; vertical-align: middle; }
 .emblem { display: block; flex: none; width: 42px; height: 42px; }
 .emblem__art { stroke-linejoin: round; paint-order: stroke; }
 .emblem__art .emblem__cut { fill: none; stroke: #2a1030; stroke-linecap: round; }
@@ -818,34 +821,25 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 }
 /* ---------- 予約（この枠だけリロードで残す） ---------- */
 /* 左上には絵柄があるので、値段の左隣に置く */
+/* 予約のピン。絵は紋章（emblems.js）で、押せる範囲は絵より少し広くとる */
 .card__keep {
   position: absolute;
-  top: 7px;
-  right: 46px;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
+  top: 6px;
+  right: 45px;
+  width: 26px;
+  height: 26px;
   padding: 0;
-  font-size: 12px;
-  line-height: 1;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: rgba(10, 13, 22, 0.7);
-  color: var(--muted);
+  border: 0;
+  background: none;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
 }
-.card__keep:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+.card__keep::after { content: ""; position: absolute; inset: -4px; }
+.card__keep .emblem { width: 100%; height: 100%; }
+.card__keep:hover { filter: brightness(1.18); }
 .card__keep:focus-visible { outline: 2px solid var(--ally); outline-offset: 2px; }
 .card[data-kept="true"] {
   border-color: var(--gold);
   box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.25);
-}
-.card[data-kept="true"] .card__keep {
-  background: rgba(245, 196, 81, 0.22);
-  border-color: rgba(245, 196, 81, 0.6);
-  color: var(--gold);
 }
 .shop__hint {
   margin: 12px 0 0;
@@ -969,14 +963,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .trait + .trait { margin-top: 2px; }
 .trait[data-active="true"] { background: rgba(255, 255, 255, 0.07); }
 .trait[data-active="false"] { opacity: 0.5; }
-/* 絵文字でない絵柄（♟ と ✚）だけ、特性の色が乗る */
-.trait__icon {
-  width: 18px;
-  font-size: 15px;
-  line-height: 1;
-  text-align: center;
-  color: var(--hue, var(--muted));
-}
+.trait .emblem { width: 24px; height: 24px; }
 .trait__name { font-weight: 700; }
 .trait__tier {
   display: block;
@@ -1217,7 +1204,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   padding-bottom: 9px;
   border-bottom: 1px solid var(--line);
 }
-.traitpop__icon { flex: none; font-size: 18px; line-height: 1; color: var(--hue); }
+.traitpop__head .emblem { width: 28px; height: 28px; margin: -3px 0; }
 .traitpop__name { font-size: 15px; font-weight: 800; }
 .traitpop__kind {
   font-size: 9.5px;
@@ -2258,21 +2245,22 @@ kbd {
   .traits .traits__list {
     display: flex;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 3px 2px;
     padding: 4px;
   }
   .traits .trait {
     display: flex;
-    gap: 2px;
+    gap: 1px;
     min-height: 30px;
     /* 390px 幅で1段に7個入る大きさ。13特性すべてでも2段に収まる */
-    padding: 0 5px 0 3px;
+    padding: 0 4px 0 1px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.05);
   }
   .traits .trait + .trait { margin-top: 0; }
   .traits .trait[data-active="true"] { background: rgba(255, 255, 255, 0.14); }
   .traits .trait[data-active="false"] { opacity: 0.72; }
+  .traits .trait .emblem { width: 22px; height: 22px; }
   .traits .trait__name { display: none; }
   .traits .trait__count { font-size: 12px; letter-spacing: -0.02em; }
   /* 数字だけで発動中と分かるように。特性の色には背景に沈む暗いものもある */
@@ -2406,7 +2394,7 @@ kbd {
   .card__cost { display: none; }
   .card--sold { min-height: 96px; }
   /* 縦画面は絵柄が中央で、値段も出ない。空いている左上へ */
-  .card__keep { top: 3px; left: 3px; right: auto; width: 20px; height: 20px; font-size: 10.5px; }
+  .card__keep { top: 2px; left: 2px; right: auto; width: 23px; height: 23px; }
 
   /* 相手の「×2」は、中央の顔アイコンに重ならないよう隅へ寄せる */
   .card__count { top: 3px; right: 3px; padding: 0 5px; font-size: 10px; }
