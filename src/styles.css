@@ -71,64 +71,179 @@ html, body {
 
 /* ---------- ローディング ---------- */
 /*
+ * まだ誰もいない、タイトル画面の舞台。終わると薄れて、同じ舞台に全員が並ぶ。
  * 闘技場の組み立て中は JS が画面を止めるので、動きは transform と opacity だけで作る。
  * この2つなら、その間もブラウザ側で動き続ける。
  */
 .loading {
+  --floor: 33%; /* 床の高さ */
   position: fixed;
   inset: 0;
   z-index: 60; /* どの画面よりも上 */
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 18px;
-  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(13vh, 60px) 24px max(7.5vh, 24px);
   text-align: center;
-  background: radial-gradient(circle at 50% 42%, #4a2c18, #1a110c 62%, #0e0906);
+  background: linear-gradient(#21144f, #5b2673 24%, #b5427a 44%, #f0705f 57%, #ffb765 67%);
   transition: opacity 0.45s ease;
 }
 .loading[data-state="done"] { opacity: 0; pointer-events: none; }
+.loading__defs { position: absolute; width: 0; height: 0; }
 
-.loading__pieces { display: flex; gap: 14px; }
+.loading__scene { position: absolute; inset: 0; overflow: hidden; }
+.loading__scene > * { position: absolute; }
+/* 城の後ろから差す光 */
+.loading__rays {
+  inset: 0;
+  background: repeating-conic-gradient(from 1deg at 50% 60%, rgba(255, 214, 140, 0.26) 0 7deg, transparent 9deg 18deg, rgba(255, 214, 140, 0.26) 20deg);
+  -webkit-mask: radial-gradient(circle at 50% 60%, #000, transparent 62vh);
+  mask: radial-gradient(circle at 50% 60%, #000, transparent 62vh);
+}
+.loading__cloud { width: 30vh; animation: loadingDrift 7s ease-in-out infinite alternate; }
+.loading__cloud--left { right: calc(50% + 11vh); top: 33vh; }
+.loading__cloud--right { left: calc(50% + 14vh); top: 27vh; width: 26vh; animation-direction: alternate-reverse; }
+@keyframes loadingDrift { from { transform: translateX(-8px); } to { transform: translateX(8px); } }
+.loading__castle {
+  left: 50%;
+  bottom: var(--floor);
+  height: 43vh;
+  aspect-ratio: 1000 / 1010;
+  transform: translateX(-50%);
+}
+/* 両脇にそびえる巨大な駒。城の側から日が当たる。縦画面では外へ出る */
+.loading__giant { bottom: calc(var(--floor) + 6vh); height: 54vh; }
+.loading__giant--left { right: calc(50% + 34vh); }
+.loading__giant--right { left: calc(50% + 34vh); transform: scaleX(-1); }
+.loading__haze {
+  inset: auto 0 var(--floor);
+  height: 26vh;
+  background: linear-gradient(rgba(255, 170, 110, 0), rgba(255, 176, 112, 0.9));
+}
+/* 舞台の階段。縁は金 */
+.loading__steps {
+  inset: auto 0 var(--floor);
+  height: 8vh;
+  background: linear-gradient(#ffdc94 0 3px, #b56d80 3px 50%, #ffdc94 50% calc(50% + 3px), #935577 calc(50% + 3px));
+}
+.loading__floor { inset: auto 0 0; height: var(--floor); overflow: hidden; background: #4a2a5c; }
+.loading__floor svg { position: absolute; left: 50%; height: 100%; aspect-ratio: 12; transform: translateX(-50%); fill: #b99f97; }
+.loading__floor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(38, 14, 52, 0.12), rgba(30, 11, 44, 0.84) 88%);
+}
+
+.loading > :not(.loading__scene, .loading__defs) { position: relative; }
+.loading__words {
+  display: grid;
+  justify-items: center;
+  font-size: min(9.6vw, 5vh, 60px);
+}
+.loading__words .lettering + .lettering { font-size: 1.5em; margin-top: -0.1em; }
+.loading__words use { stroke-linejoin: round; }
+
+.loading__pieces { display: flex; gap: 16px; margin-top: auto; }
+.loading__pieces span { position: relative; }
 .loading__pieces svg {
-  width: 40px;
-  height: 56px;
-  fill: #e0b75c;
+  display: block;
+  position: relative;
+  width: 54px;
+  overflow: visible;
   animation: loadingHop 1.2s ease-in-out infinite;
 }
-.loading__pieces svg:nth-child(2) { animation-delay: 0.16s; }
-.loading__pieces svg:nth-child(3) { animation-delay: 0.32s; }
+.loading__pieces path {
+  fill: url(#loadGold);
+  stroke: #3a1c04;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.loading__pieces .loading__gloss { fill: none; stroke: #fffbe6; stroke-width: 1.8px; stroke-linecap: round; opacity: 0.85; }
+/* 足もとの影。跳ねている間は小さくなる */
+.loading__pieces span::before {
+  content: "";
+  position: absolute;
+  inset: auto 2px -3px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(24, 6, 36, 0.6);
+  animation: loadingShadow 1.2s ease-in-out infinite;
+}
+.loading__pieces span:nth-child(2) svg, .loading__pieces span:nth-child(2)::before { animation-delay: 0.16s; }
+.loading__pieces span:nth-child(3) svg, .loading__pieces span:nth-child(3)::before { animation-delay: 0.32s; }
 @keyframes loadingHop {
   0%, 50%, 100% { transform: none; }
-  25% { transform: translateY(-14px); }
+  25% { transform: translateY(-20px); }
+}
+@keyframes loadingShadow {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: scale(0.66); opacity: 0.55; }
 }
 
-.loading__title { font-size: clamp(26px, 7vw, 44px); }
-.loading__bar {
-  width: min(320px, 74vw);
-  height: 8px;
-  border-radius: 99px;
+/* 進み具合。タイトルのボタンと同じ金枠に、青がたまっていく */
+.loading__bar { --gem: #ff4b62; width: min(330px, 82vw); aspect-ratio: 330 / 40; margin-top: 3.2vh; }
+.loading__bar > * { position: absolute; }
+.loading__bar svg { inset: 0; width: 100%; overflow: visible; }
+.loading__ink, .loading__gold { fill: none; stroke-linejoin: round; }
+.loading__ink { stroke: #2a1030; stroke-width: 12; }
+.loading__gold { stroke: url(#loadGold); stroke-width: 6.5; }
+.loading__track {
+  inset: 20% 2.4%;
   overflow: hidden;
-  background: rgba(255, 226, 180, 0.16);
+  clip-path: polygon(4.5% 0, 95.5% 0, 100% 50%, 95.5% 100%, 4.5% 100%, 0 50%);
+  background: linear-gradient(#170b2a, #35205c);
 }
 .loading__fill {
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #c08a3e, #ffd98a);
+  background: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.12) 46%, transparent 47%), linear-gradient(#7cc4ff, #3f7cf0 50%, #2a3fb4);
   transform: scaleX(0.05);
   transform-origin: left;
   transition: transform 0.25s ease-out;
 }
-.loading__label { margin: 0; font-size: 13px; color: #d9c4a2; }
+/* たまった分の上を走る光。止まって見えないように */
+.loading__track::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: loadingShine 1.9s ease-in-out infinite;
+}
+@keyframes loadingShine { from { transform: translateX(-100%); } 70%, to { transform: translateX(400%); } }
+.loading__label {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff3d0;
+  text-shadow: 0 1px 2px #1d0c2c, 0 0 6px #1d0c2c;
+}
 
+/* 読み込めなかったとき。文字が読めるように、ゲーム中と同じ紺のパネルに載せる */
 .loading__error { display: none; }
-.loading__error p { margin: 0 0 16px; font-size: 14px; line-height: 1.7; }
-.loading[data-state="error"] .loading__error { display: block; }
+.loading[data-state="error"] .loading__error {
+  display: grid;
+  justify-items: center;
+  max-width: 360px;
+  margin-top: 3vh;
+  padding: 18px 20px 14px;
+  background: linear-gradient(160deg, #161d33, #0d1122);
+  border: 4px solid;
+  border-image: linear-gradient(#fff6c8, #ffd05a 30%, #d98f26 70%, #ffe08a) 1;
+  outline: 2px solid #1c0c24;
+  box-shadow: inset 0 0 0 5px #2b1d55, inset 0 0 0 6px #e7b75a;
+}
+.loading__error p { margin: 0 0 12px; font-size: 14px; line-height: 1.7; }
+.loading .loading__retry { --wide: 230px; }
+.loading__retry::before { display: none; }
+.loading__retry .plate__label { font-size: 20px; text-shadow: 0 1px 1px rgba(24, 8, 40, 0.9), 0 0 3px rgba(24, 8, 40, 0.75); }
 .loading[data-state="error"] :is(.loading__bar, .loading__label) { display: none; }
-.loading[data-state="error"] .loading__pieces svg { animation: none; opacity: 0.4; }
+.loading[data-state="error"] .loading__pieces svg,
+.loading[data-state="error"] .loading__pieces span::before { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading__pieces svg { animation: none; }
+  .loading__cloud, .loading__pieces svg, .loading__pieces span::before, .loading__track::after { animation: none; }
 }
 
 /* HUD はクリックを透過させ、子要素だけ受け取る */
@@ -1229,17 +1344,6 @@ html, body {
 }
 @keyframes panelIn { from { opacity: 0; transform: translateY(22px) scale(0.97); } to { opacity: 1; transform: none; } }
 
-.title {
-  font-size: clamp(30px, 5.4vw, 50px);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  margin: 0;
-  background: linear-gradient(120deg, #fff, #6fd0ff 45%, #b18cff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.subtitle { margin: 6px 0 0; color: var(--muted); font-size: 14px; letter-spacing: 0.1em; }
 /* 見出し。ボタンの枠と同じ金の文字に、宝石を1つ添える */
 .overlay h2 {
   margin: 0;
@@ -2321,7 +2425,6 @@ kbd {
 
 /* ---------- 見出しの書体を使うところ ---------- */
 /* 明朝は小さいと線が痩せて読みにくいので、11px 以下の文字には使わない */
-.title,
 .overlay h2,
 .overlay h3,
 .btn,
