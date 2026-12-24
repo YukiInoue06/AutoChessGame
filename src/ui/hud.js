@@ -27,6 +27,27 @@ import { lettering } from "./verdict.js";
 const $ = (id) => document.getElementById(id);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
+/** プレイを押してから、暗転しきるまで（ミリ秒）。styles.css の homeLeave と合わせる */
+const HOME_LEAVE = 320;
+
+/** ロゴの後ろに飾る、交差した剣と王冠。剣は寝かせて、柄を2行目の両脇に出す */
+const EMBLEM = (() => {
+  const sword = (turn) => `
+    <g transform="translate(0 6) rotate(${turn})">
+      <path class="emblem__blade" d="M-10 130V-190L0-212 10-190V130z"/>
+      <path class="emblem__light" d="M-10 130V-190L0-212V130z"/>
+      <path class="emblem__gold" d="M-34 128h68v13h-68zM-7 141H7v42H-7z"/>
+      <circle class="emblem__gold" cy="190" r="12"/>
+    </g>`;
+  return `<svg class="emblem" viewBox="-215 -170 430 270" aria-hidden="true">
+    ${sword(-70)}${sword(70)}
+    <g transform="translate(0 -96)">
+      <path class="emblem__gold" d="M-50 34L-62-20-31 2 0-42 31 2 62-20 50 34z"/>
+      <g class="emblem__gold"><circle cx="-62" cy="-24" r="9"/><circle cy="-47" r="10"/><circle cx="62" cy="-24" r="9"/></g>
+    </g>
+  </svg>`;
+})();
+
 export class Hud {
   constructor({
     onStart,
@@ -43,6 +64,7 @@ export class Hud {
     /** @type {import("../render/showcase.js").Showcase|null} 詳細に出す3Dの舞台 */
     this.showcase = showcase;
     this.el = {
+      hud: $("hud"),
       round: $("statRound"),
       life: $("statLife"),
       streak: $("statStreak"),
@@ -698,12 +720,15 @@ export class Hud {
    * 残っていると次の画面のクリックを拾ってしまう（兵舎の売却処理が
    * リザルト画面で走る、など）。開くたびに AbortController を作り替え、
    * リスナーは必ず this._overlaySignal を渡して登録する。
+   *
+   * @param {string} view "home" なら、箱を出さずに画面全体を使う（styles.css）
    */
-  _openOverlay(html) {
+  _openOverlay(html, view = "") {
     this._overlayAbort?.abort();
     this._overlayAbort = new AbortController();
     this._overlaySignal = this._overlayAbort.signal;
     this.el.overlayPanel.innerHTML = html;
+    this.el.overlay.dataset.view = view;
     this.el.overlay.hidden = false;
     return this.el.overlayPanel;
   }
@@ -722,6 +747,7 @@ export class Hud {
 
   /**
    * ホーム画面。ここから始めて、力尽きたらここへ戻ってくる。
+   * 背景の集合絵（render/title.js）を見せたいので、文字は最小限にする。
    *
    * @param {{best:number, points:number, gained?:number|null}} state
    *   gained … 直前のランで得たポイント（戻ってきた直後だけ出す）
@@ -729,53 +755,48 @@ export class Hud {
    */
   showHome({ best = 0, points = 0, gained = null } = {}) {
     return new Promise((resolve) => {
-      // 初挑戦のときだけ、ここにルールの要点も出す
+      // 初挑戦のときだけ、遊びかたのボタンを目立たせる
       const firstTime = best === 0 && points === 0;
+      this.el.hud.hidden = true;
 
       const render = () => {
-        const p = this._openOverlay(`
-          <h1 class="title">AUTO CHESS ARENA</h1>
-          <p class="subtitle">チェス盤オートバトル ・ 全26種</p>
-
-          <div class="home__stats">
-            <div class="home__stat home__stat--points">
-              <span class="home__statLabel">ポイント</span>
-              <span class="home__statValue">${points.toLocaleString("ja-JP")}</span>
-              ${gained ? `<span class="home__statGain">+${gained.toLocaleString("ja-JP")}</span>` : ""}
+        const p = this._openOverlay(
+          `
+          <div class="home">
+            <div class="home__bar">
+              <div class="home__stat">
+                <span class="home__statLabel">自己ベスト</span>
+                <span class="home__statValue">${best > 0 ? `R${best}` : "—"}</span>
+              </div>
+              <div class="home__stat home__stat--points">
+                <span class="home__statLabel">ポイント</span>
+                <span class="home__statValue">${points.toLocaleString("ja-JP")}</span>
+                ${gained ? `<span class="home__statGain">+${gained.toLocaleString("ja-JP")}</span>` : ""}
+              </div>
             </div>
-            <div class="home__stat">
-              <span class="home__statLabel">自己ベスト</span>
-              <span class="home__statValue">${best > 0 ? `R${best}` : "—"}</span>
-              <span class="home__statSub">${best > 0 ? "突破ラウンド" : "まだ挑戦していません"}</span>
+
+            <h1 class="home__logo" aria-label="AUTO CHESS ARENA">
+              ${EMBLEM}
+              ${lettering("AUTO CHESS", "win")}
+              ${lettering("ARENA", "win")}
+            </h1>
+
+            <div class="home__actions">
+              <button class="btn btn--primary btn--play" data-act="play">プレイ</button>
+              <button class="btn home__help" data-act="help" data-first="${firstTime}">遊びかた</button>
             </div>
           </div>
-
-          <p class="home__lead">
-            ショップでユニットを雇い、盤に並べて、あとは見守るだけ。
-            コマは<b>それぞれの動き方</b>で敵に迫り、マナが満ちるとスキルを放ちます。
-            力尽きるまでのラウンド数と編成の厚さが<b>ポイント</b>になります。
-          </p>
-          ${
-            firstTime
-              ? `<h3>ルール</h3>
-                 <ol class="helplist">
-                   <li><b>ショップ</b> — 5枠の品揃えから雇う。リロールで引き直せる</li>
-                   <li><b>レベル</b> — 盤に出せる人数＝レベル。上位レアリティも出やすくなる</li>
-                   <li><b>合成</b> — 同じユニットが3体そろうと自動で★アップ</li>
-                   <li><b>特性</b> — 盤の顔ぶれでバフが発動。特性名を押すと効果が出る</li>
-                   <li><b>定跡</b> — 開幕と R6/R12/R18 で1つ選ぶ。ラン全体に効き、積み重なる</li>
-                   <li><b>バトル</b> — 自動で戦闘。負けるとライフが1減り、0でゲームオーバー</li>
-                 </ol>`
-              : ""
-          }
-
-          <div class="overlay__actions overlay__actions--home">
-            <button class="btn" data-act="help">遊びかた</button>
-            <button class="btn btn--primary btn--play" data-act="play">▶ プレイ</button>
-          </div>
-        `);
-        this._on(p.querySelector('[data-act="play"]'), "click", () => {
+        `,
+          "home",
+        );
+        this._on(p.querySelector('[data-act="play"]'), "click", async () => {
+          if (this.el.overlay.dataset.leaving) return;
+          // いったん暗転させて、集合絵から盤へ切り替わる瞬間を隠す
+          this.el.overlay.dataset.leaving = "true";
+          await new Promise((done) => setTimeout(done, HOME_LEAVE));
+          delete this.el.overlay.dataset.leaving;
           this.closeOverlay();
+          this.el.hud.hidden = false;
           resolve();
         });
         // 遊びかたは同じオーバーレイを使うので、閉じたらホームを描き直す
@@ -992,6 +1013,20 @@ export class Hud {
   showHelp({ onClose = null } = {}) {
     const p = this._openOverlay(`
       <h2>遊びかた</h2>
+      <p>
+        ショップでユニットを雇い、盤に並べて、あとは見守るだけ。
+        コマは<b>それぞれの動き方</b>で敵に迫り、マナが満ちるとスキルを放ちます。
+        力尽きるまでのラウンド数と編成の厚さが<b>ポイント</b>になります。
+      </p>
+      <h3>ルール</h3>
+      <ol class="helplist">
+        <li><b>ショップ</b> — 5枠の品揃えから雇う。リロールで引き直せる</li>
+        <li><b>レベル</b> — 盤に出せる人数＝レベル。上位レアリティも出やすくなる</li>
+        <li><b>合成</b> — 同じユニットが3体そろうと自動で★アップ</li>
+        <li><b>特性</b> — 盤の顔ぶれでバフが発動。特性名を押すと効果が出る</li>
+        <li><b>定跡</b> — 開幕と R6/R12/R18 で1つ選ぶ。ラン全体に効き、積み重なる</li>
+        <li><b>バトル</b> — 自動で戦闘。負けるとライフが1減り、0でゲームオーバー</li>
+      </ol>
       <h3>操作</h3>
       <ul class="helplist">
         <li><b>タップして、置きたいマスをタップ</b> — 準備フェーズ中の配置。ドラッグでも同じことができます</li>

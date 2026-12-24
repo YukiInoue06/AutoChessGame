@@ -1518,55 +1518,159 @@ html, body {
 }
 
 /* ---------- ホーム画面 ---------- */
-.home__stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 22px;
+/* 背景は集合絵（render/title.js）。箱は出さず、文字とボタンだけを重ねる */
+.overlay[data-view="home"] {
+  place-items: stretch;
+  background: linear-gradient(180deg, rgba(20, 8, 40, 0.42), transparent 20%, transparent 74%, rgba(24, 8, 36, 0.82));
+  backdrop-filter: none;
+}
+.overlay[data-view="home"] .overlay__panel {
+  width: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+/* プレイを押すと、暗転してから盤へ移る */
+.overlay[data-view="home"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0e0714;
+  opacity: 0;
+  pointer-events: none;
+}
+.overlay[data-leaving]::after { animation: homeLeave 0.32s ease-in both; }
+@keyframes homeLeave { to { opacity: 1; } }
+
+.home {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(26px, calc(env(safe-area-inset-bottom) + 14px))
+    max(14px, env(safe-area-inset-left));
+}
+.home__bar {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
 }
 .home__stat {
   position: relative;
-  display: grid;
-  gap: 2px;
-  padding: 14px 18px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 6px;
+  background: rgba(28, 12, 44, 0.72);
+  border: 1px solid rgba(255, 220, 160, 0.4);
+  border-radius: 99px;
 }
-.home__statLabel {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--muted);
-}
+.home__statLabel { font-size: 11px; color: #e6cfd8; }
 .home__statValue {
-  font-size: 34px;
+  font-size: 19px;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
-.home__statSub { font-size: 11px; color: var(--muted); }
-/* ポイントは金色。ランで得たぶんは右上に添える */
-.home__stat--points {
-  border-color: rgba(245, 196, 81, 0.4);
-  background: rgba(245, 196, 81, 0.08);
-}
 .home__stat--points .home__statValue { color: var(--gold); }
+/* ランで得たぶんは、札の下に添える */
 .home__statGain {
   position: absolute;
-  top: 12px;
-  right: 14px;
-  font-size: 13px;
+  top: calc(100% + 5px);
+  right: 12px;
+  font-size: 17px;
   font-weight: 800;
-  color: var(--ok);
-  animation: gainIn 0.5s ease both;
+  color: #a5f5c4;
+  text-shadow: 0 1px 0 #14301f, 0 0 8px rgba(10, 30, 20, 0.9);
+  animation: gainIn 0.5s 0.5s ease both;
 }
 @keyframes gainIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-.home__lead { margin-top: 18px; }
-.overlay__actions--home { justify-content: flex-end; }
-.btn--play { padding: 14px 46px; font-size: 17px; }
+
+.home__logo {
+  /* 1em = 1行目の文字の大きさ */
+  font-size: min(11.4vw, 7.8vh, 78px);
+  position: relative;
+  display: grid;
+  justify-items: center;
+  margin: 0.72em 0 0;
+  filter: drop-shadow(0 0.08em 0.16em rgba(24, 6, 40, 0.55));
+}
+.overlay .home__logo .lettering { font-size: 1em; margin: 0; }
+.overlay .home__logo .lettering + .lettering { font-size: 1.5em; margin-top: -0.1em; }
+.home__logo .lettering { animation: logoIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
+.home__logo .lettering + .lettering { animation-delay: 0.12s; }
+@keyframes logoIn { from { opacity: 0; transform: translateY(-0.35em) scale(1.12); } }
+
+.emblem {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: -1.2em;
+  width: 8.1em;
+  transform: translateX(-50%);
+  stroke: #3a1c04;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.emblem__blade { fill: #b9c6e4; }
+.emblem__light { fill: #f2f7ff; stroke: none; }
+.emblem__gold { fill: #ffd25a; }
+
+.home__actions {
+  margin-top: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.btn--play {
+  min-width: min(280px, 66vw);
+  padding: 15px 30px 17px;
+  font-size: 24px;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  border: 2px solid #ffe2a0;
+  border-radius: 16px;
+  box-shadow: 0 0 0 3px rgba(40, 14, 60, 0.75), 0 10px 26px rgba(20, 6, 40, 0.6);
+}
+.home__help {
+  padding: 8px 22px;
+  background: rgba(28, 12, 44, 0.72);
+  border-color: rgba(255, 220, 160, 0.4);
+}
+.home__help[data-first="true"] { border-color: #ffe2a0; animation: helpGlow 1.8s ease-in-out infinite; }
+@keyframes helpGlow { 50% { box-shadow: 0 0 0 4px rgba(255, 226, 160, 0.28); } }
+#hud[hidden] { display: none; }
+
+/* 集合絵は画面の高さに合わせて並ぶので、縦画面のロゴも高さに合わせて、頭にかからないようにする */
+@media (max-aspect-ratio: 95/100) {
+  .home__logo { font-size: min(11.4vw, 5.25vh, 78px); }
+}
+@media (max-height: 720px) {
+  .home { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .home__actions { gap: 8px; }
+  .btn--play { padding: 9px 30px 11px; font-size: 21px; }
+  .home__help { padding: 6px 20px; font-size: 13px; }
+}
+@media (min-width: 641px) {
+  .home { padding-bottom: 24px; }
+  .home__actions { grid-auto-flow: column; align-items: center; gap: 14px; }
+  .btn--play { padding: 12px 30px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home__logo .lettering, .home__help { animation: none !important; }
+}
 
 /* ---------- 獲得ポイント（ゲームオーバー） ---------- */
 .earn {

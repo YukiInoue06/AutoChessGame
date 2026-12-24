@@ -9,6 +9,7 @@ import { UnitView, DEATH_TIME } from "./render/unitView.js";
 import { prepareCharacters } from "./render/characters.js";
 import { Effects } from "./render/effects.js";
 import { Showcase } from "./render/showcase.js";
+import { createTitle } from "./render/title.js";
 import { BattleEngine, createUnit } from "./core/battle.js";
 import { Game, Phase } from "./core/game.js";
 import { DamageType, UNIT_TYPES } from "./core/units.js";
@@ -43,7 +44,10 @@ function failLoading(err) {
 }
 
 const stage = await createStage(document.getElementById("stage"), (ratio, label) =>
-  loading.report(0.1 + ratio * 0.6, label),
+  loading.report(0.1 + ratio * 0.45, label),
+).catch(failLoading);
+const title = await createTitle(stage.renderer, (ratio) =>
+  loading.report(0.55 + ratio * 0.25, "コマを並べています"),
 ).catch(failLoading);
 const effects = new Effects(stage.fxLayer);
 const game = new Game();
@@ -737,8 +741,9 @@ function frame(now) {
     if (u) hud.showInspector(u);
   }
 
-  // 詳細の3D表示中は盤が見えないので、描くのはどちらか片方だけ
+  // 一度に見えるのは1つだけなので、描くのも1つだけ
   if (showcase.active) showcase.update(realDt);
+  else if (title.active) title.update(realDt);
   else stage.render();
   requestAnimationFrame(frame);
 }
@@ -751,12 +756,19 @@ async function boot() {
   hud.setSpeedLabel(SPEEDS[speedIndex]);
   hud.setActionBar({ visible: false });
 
-  // ホームの裏に飾るコマまで並べてから、最初の1枚を描く
-  showHomeDiorama();
-  await loading.report(0.75, "かがり火を灯しています");
+  // 盤とタイトルの両方を一度ずつ描いておき、切り替えたときに引っかからないようにする
+  await loading.report(0.8, "かがり火を灯しています");
+  const sample = new UnitView(
+    createUnit({ typeId: "pawn", team: "player", tile: { c: 3, r: 1 } }),
+    stage.unitLayer,
+  );
   effects.rehearse();
   await stage.warmUp().catch(failLoading);
   effects.clear();
+  // 片付けると用意したシェーダーまで消えるので、盤から降ろすだけにする
+  stage.unitLayer.remove(sample.group);
+  await loading.report(0.92, "かがり火を灯しています");
+  await stage.warmUp(title).catch(failLoading);
   await fontsReady;
   loading.finish();
   prepareCharacters((typeId, team) => showcase.face(typeId, team));
@@ -766,12 +778,11 @@ async function boot() {
   let gained = null;
   for (;;) {
     sound.music("calm");
+    title.show();
     await hud.showHome({ best: game.best, points: game.points, gained });
-    clearBoard();
+    title.hide();
     gained = (await runOnce()).gained;
-    // 前のランの盤を片付けて、飾りのコマに戻す
-    clearBoard();
-    showHomeDiorama();
+    clearBoard(); // 前のランの盤を片付ける
   }
 }
 
@@ -786,28 +797,6 @@ function runOnce() {
   });
 }
 
-/** ホーム画面の背景に飾るコマたち */
-function showHomeDiorama() {
-  const demo = [
-    { typeId: "rook", team: "player", tile: { c: 2, r: 2 } },
-    { typeId: "knight", team: "player", tile: { c: 3, r: 2 } },
-    { typeId: "pawn", team: "player", tile: { c: 4, r: 2 } },
-    { typeId: "queen", team: "player", tile: { c: 3, r: 0 } },
-    { typeId: "king", team: "player", tile: { c: 4, r: 0 } },
-    { typeId: "knight", team: "enemy", tile: { c: 2, r: 5 } },
-    { typeId: "pawn", team: "enemy", tile: { c: 3, r: 5 } },
-    { typeId: "rook", team: "enemy", tile: { c: 4, r: 5 } },
-    { typeId: "bishop", team: "enemy", tile: { c: 3, r: 7 } },
-    { typeId: "queen", team: "enemy", tile: { c: 4, r: 7 } },
-  ];
-  for (const d of demo) {
-    const u = createUnit(d);
-    const v = new UnitView(u, stage.unitLayer);
-    v.barSprite.visible = false;
-    views.set(u.uid, v);
-  }
-}
-
 boot();
 
 // デバッグ用に覗けるようにしておく
@@ -815,6 +804,7 @@ Object.assign(window, {
   __game: game,
   __sound: sound,
   __stage: stage,
+  __title: title,
   __showcase: showcase,
   __THREE: THREE,
   __units: UNIT_TYPES,
