@@ -23,6 +23,7 @@ import {
   shopOddsFor,
 } from "../core/game.js";
 import { homeScreen } from "./home.js";
+import { emblem } from "./emblems.js";
 import { lettering } from "./verdict.js";
 
 const $ = (id) => document.getElementById(id);
@@ -857,18 +858,14 @@ export class Hud {
         for (const o of list) {
           // 既定はたたんだ状態。叩くと説明と効果が開き、決定は下のボタンで行う
           const card = document.createElement("div");
-          card.className = "opening opening--fold";
+          card.className = "opening";
           card.dataset.open = "false";
           card.style.setProperty("--tint", o.color);
           card.innerHTML = `
             <button type="button" class="opening__head">
-              <span class="opening__icon">${o.icon}</span>
-              <span class="opening__id">
-                <span class="opening__name">${o.name}</span>
-                <span class="opening__en">${o.en}</span>
-              </span>
+              ${openingTitle(o)}
               <span class="opening__tags">${o.effects.length}件</span>
-              <span class="opening__caret" aria-hidden="true">▾</span>
+              <span class="opening__caret" aria-hidden="true"></span>
             </button>
             <div class="opening__body">
               <p class="opening__desc">${o.desc}</p>
@@ -922,7 +919,7 @@ export class Hud {
       this._openings.length > 1 ? `${last.name} +${this._openings.length - 1}` : last.name;
     // 絵柄は常に、名前は幅に余裕があるときだけ（スマホでは CSS で隠す）
     el.innerHTML =
-      `<span class="openingtag__icon">${this._openings.map((o) => o.icon ?? "♟").join("")}</span>` +
+      `<span class="openingtag__icon">${this._openings.map((o) => emblem(o.icon, o.color)).join("")}</span>` +
       `<span class="openingtag__name">${name}</span>`;
     el.title = `定跡 ${this._openings.length}個 — クリックで効果を表示`;
     if (!el.dataset.wired) {
@@ -944,12 +941,13 @@ export class Hud {
         ${list
           .map(
             (o) => `
-          <div class="opening opening--static">
-            <div class="opening__name">${o.name}</div>
-            <div class="opening__en">${o.en}</div>
-            <ul class="opening__effects">
-              ${o.effects.map((t) => `<li>${t}</li>`).join("")}
-            </ul>
+          <div class="opening" data-open="true" style="--tint:${o.color}">
+            <div class="opening__head">${openingTitle(o)}</div>
+            <div class="opening__body">
+              <ul class="opening__effects">
+                ${o.effects.map((t) => `<li>${t}</li>`).join("")}
+              </ul>
+            </div>
           </div>`,
           )
           .join("")}
@@ -1496,6 +1494,14 @@ export class Hud {
     });
   }
 }
+
+/** 定跡の紋章と名前。選ぶ画面と、選んだあとの一覧で同じものを使う */
+const openingTitle = (o) => `
+  ${emblem(o.icon, o.color)}
+  <span class="opening__id">
+    <span class="opening__name">${o.name}</span>
+    <span class="opening__en">${o.en}</span>
+  </span>`;
 
 /** 特性名の小さなチップ */
 function traitChips(ids = []) {

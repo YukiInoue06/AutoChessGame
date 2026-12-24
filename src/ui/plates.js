@@ -119,6 +119,17 @@ function slimFrame(fill) {
   );
 }
 
+/** パネルの中の選択肢。ふだんは鈍い金の細い線、選ぶと明るい金の枠になる。地は CSS の側で塗る */
+function choiceFrame(on) {
+  const path = notched(60, 3.5, 5.5);
+  return svg(
+    60,
+    on
+      ? `<path d="${path}" fill="none" stroke="#1c0c24" stroke-width="5"/><path d="${path}" fill="none" stroke="url(#g)" stroke-width="2.4"/>`
+      : `<path d="${path}" fill="none" stroke="#a5824c" stroke-width="1.3"/>`,
+  );
+}
+
 /** ユニットの詳細シート。帯と宝石がレアリティの色になる。下は画面の端まで続くので枠を付けない */
 function sheetFrame(color) {
   const outer = notched(100, 3, 13, 160);
@@ -147,6 +158,8 @@ export function installPlates(root = document.documentElement) {
   set("frame-panel", panelFrame());
   set("frame-slim", slimFrame("rgba(15,20,34,.84)"));
   set("frame-slim-solid", slimFrame("#121728"));
+  set("frame-choice", choiceFrame(false));
+  set("frame-choice-on", choiceFrame(true));
   for (const r of RARITY) if (r) set(`frame-sheet-${r.id}`, sheetFrame(r.color));
   root.dataset.plates = "true";
 }

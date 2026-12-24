@@ -558,14 +558,14 @@ html, body {
   border-radius: 0;
   font-size: 11px;
   font-weight: 700;
-  color: #cbb7ff;
+  color: #ecd096;
   white-space: nowrap;
-  cursor: help;
+  cursor: pointer;
 }
 .openingtag[hidden] { display: none; }
-.openingtag__icon { font-size: 13px; letter-spacing: 1px; }
-.openingtag:hover { color: #e6dcff; background: rgba(167, 139, 250, 0.12); }
-.opening__effects--solo { border-top: 0; margin-top: 14px; padding-top: 0; }
+.openingtag__icon { display: flex; }
+.openingtag .emblem { width: 22px; height: 22px; }
+.openingtag:hover { color: #fff; }
 
 .openings {
   display: grid;
@@ -576,116 +576,114 @@ html, body {
 /* 定跡を選ぶときは1列に積んで、既定はたたんでおく */
 .openings--pick { grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
 
+/*
+ * 定跡のカード。紋章と名前だけの姿から、選ぶと説明と効果が開く。
+ * ふだんは鈍い金の線、選ぶとボタンと同じ明るい金枠になり、地に定跡の色が差す。
+ */
 .opening {
-  text-align: left;
-  font-family: inherit;
-  color: inherit;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
-}
-.opening:hover {
-  transform: translateY(-3px);
-  border-color: #a78bfa;
-  background: rgba(167, 139, 250, 0.12);
-}
-.opening:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
-.opening__name { font-size: 17px; font-weight: 800; }
-.opening__en {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  margin-top: 2px;
-}
-.opening__desc {
-  margin: 10px 0 0;
-  font-size: 12px;
-  line-height: 1.65;
-  color: #c3cee4;
-}
-.opening__effects {
-  margin: 11px 0 0;
-  padding: 10px 0 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-  display: grid;
-  gap: 5px;
-}
-.opening__effects li {
-  font-size: 12px;
-  font-weight: 700;
-  color: #ddd0ff;
-  padding-left: 14px;
   position: relative;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  border-image: var(--frame-choice) 25% / 15px / 2px;
+  background: rgba(255, 255, 255, 0.045);
+  transition: background 0.14s ease;
 }
-.opening__effects li::before {
-  content: "▸";
-  position: absolute;
-  left: 0;
-  color: #a78bfa;
-}
-
-/* --- たたんで出す形（選択画面） --- */
-.opening--fold { padding: 0; cursor: default; }
-/* 選択中のカードにホバーしても、選択の縁取りを消さないよう除外する */
-.opening--fold:not([data-open="true"]):hover {
-  transform: none;
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--line);
-}
-.opening--fold[data-open="true"]:hover { transform: none; }
-/* 選んでいるものは、その定跡の色で縁取る */
-.opening--fold[data-open="true"] {
-  border-color: var(--tint, #a78bfa);
-  background: color-mix(in srgb, var(--tint, #a78bfa) 10%, transparent);
-}
-.opening__icon {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  line-height: 1;
-  border-radius: 9px;
-  color: var(--tint, var(--text));
-  background: color-mix(in srgb, var(--tint, var(--line)) 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, var(--line)) 45%, transparent);
+.opening[data-open="true"] {
+  border-image-source: var(--frame-choice-on);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tint, #8a5cb8) 42%, transparent), color-mix(in srgb, var(--tint, #8a5cb8) 12%, transparent) 70%);
 }
 .opening__head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 5px 12px 5px 8px;
   font-family: inherit;
   color: inherit;
   background: none;
   border: 0;
-  cursor: pointer;
   text-align: left;
 }
-.opening__head:hover { background: rgba(255, 255, 255, 0.06); border-radius: 13px; }
-.opening__head:focus-visible { outline: 2px solid #a78bfa; outline-offset: -2px; }
+button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .opening:not([data-open="true"]):has(button:hover) { background: rgba(255, 214, 130, 0.1); }
+}
+.opening__head:focus-visible { outline: 2px solid #fff; outline-offset: -3px; border-radius: 12px; }
 .opening__id { flex: 1 1 auto; min-width: 0; }
-.opening--fold .opening__name { font-size: 14.5px; }
+.opening__name { display: block; font-size: 15px; line-height: 1.25; color: #fff6e0; }
+.opening__en {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  color: #c9b183;
+}
 .opening__tags {
   flex: none;
   font-size: 10px;
-  color: var(--muted);
-  border: 1px solid var(--line);
+  color: #ecd096;
+  border: 1px solid rgba(240, 206, 136, 0.4);
   border-radius: 999px;
   padding: 1px 8px;
 }
-.opening__caret { flex: none; font-size: 10px; color: var(--muted); transition: transform 0.16s ease; }
-.opening--fold[data-open="true"] .opening__caret { transform: rotate(180deg); }
-.opening__body { display: none; padding: 0 12px 12px 54px; }
-.opening--fold[data-open="true"] .opening__body { display: block; }
-.opening--fold .opening__desc { margin-top: 0; }
-.opening--fold .opening__effects li::before { color: var(--tint, #a78bfa); }
+/* いちばん長い「クイーンズ・ギャンビット」まで1行に収める */
+@media (max-width: 380px) {
+  .opening__head { gap: 8px; padding-right: 10px; }
+  .opening__name { font-size: 13px; }
+}
+/* 開くと上を向く山形 */
+.opening__caret {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 2px 0;
+  border: solid #ecd096;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease, margin 0.16s ease;
+}
+.opening[data-open="true"] .opening__caret { transform: rotate(-135deg); margin-top: 4px; }
+.opening__body { display: none; padding: 0 14px 11px 61px; }
+.opening[data-open="true"] .opening__body { display: block; }
+.overlay .opening__desc { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: #e4dcd0; }
+.opening__effects {
+  margin: 0;
+  padding: 7px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.opening__effects li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff0cf;
+}
+/* 小見出しと同じ菱形 */
+.opening__effects li::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  background: #ffd05a;
+}
+
+/* 紋章（emblems.js） */
+.emblem { display: block; flex: none; width: 42px; height: 42px; }
+.emblem__art { stroke-linejoin: round; paint-order: stroke; }
+.emblem__art .emblem__cut { fill: none; stroke: #2a1030; stroke-linecap: round; }
+.emblem__art .emblem__cord { fill: none; stroke-linecap: round; }
+.emblem__art .emblem__cord:not([stroke]) { stroke: var(--art); }
+.emblem__art .emblem__inlay { fill: var(--field); stroke: none; }
+.emblem__art :is(.emblem__mark, .emblem__eye) { fill: #2a1030; stroke: none; }
 
 /* 決定ボタンは詳細の中ではなく、下のバーに置く */
 .overlay__actions--pick { gap: 10px; }
@@ -696,9 +694,10 @@ html, body {
 .pickstate {
   margin-top: 12px;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  border-image: var(--frame-choice) 25% / 15px / 2px;
   display: grid;
   gap: 7px;
 }
@@ -707,7 +706,7 @@ html, body {
   flex: none;
   font-size: 9.5px;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  color: #ecd096;
   width: 3.2em;
 }
 .pickstate__empty { font-size: 11.5px; color: var(--muted); }
@@ -2351,7 +2350,9 @@ kbd {
   /* 定跡名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
   .openingtag__name { display: none; }
   .openingtag { margin-left: 0; padding: 3px 0 3px 6px; }
-  .openingtag__icon { font-size: 12px; letter-spacing: 0; }
+  .openingtag .emblem { width: 20px; height: 20px; }
+  /* 2つ目からは重ねて、4つそろっても1行に収める */
+  .openingtag .emblem + .emblem { margin-left: -5px; }
   /*
    * ライフ5・ゴールド3桁・定跡4つの終盤でも、360px 幅で1行に収める。
    * 数字の幅に合わせて伸び縮みさせ、見出しは折り返させない。
@@ -2419,9 +2420,6 @@ kbd {
 
 /* 選んだ定跡の一覧（押せないカードとして並べる） */
 .openings--taken { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.opening--static { cursor: default; }
-.opening--static:hover { transform: none; border-color: var(--line); background: rgba(255, 255, 255, 0.05); }
-.opening--static .opening__effects { margin-top: 9px; padding-top: 9px; }
 
 /* ---------- 見出しの書体を使うところ ---------- */
 /* 明朝は小さいと線が痩せて読みにくいので、11px 以下の文字には使わない */
