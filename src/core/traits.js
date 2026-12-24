@@ -4,6 +4,8 @@
  * 盤に出したユニットの「種類数」で段階が決まり、条件を満たすと補正がかかる。
  * TFT のシナジーと同じく、同じユニットを何体並べても種類数は1として数える。
  *
+ * icon は一覧に出す絵柄。スマホでは名前を省いてこれだけを出すので、特性どうしで重ねない。
+ *
  * 補正の宛先は2種類:
  *   self … その特性を持つユニットだけ
  *   team … 陣営全体
@@ -27,6 +29,7 @@ export const TRAITS = {
   chess: {
     id: "chess",
     name: "チェス",
+    icon: "♟︎",
     kind: "origin",
     color: "#d9d3c4",
     desc: "盤上のルールを体現するコマたち。数が揃うほど堅くなる。",
@@ -48,6 +51,7 @@ export const TRAITS = {
   adventurer: {
     id: "adventurer",
     name: "冒険者",
+    icon: "🧭",
     kind: "origin",
     color: "#4ade80",
     desc: "旅慣れた者たち。打たれ強く、粘り強い。",
@@ -60,6 +64,7 @@ export const TRAITS = {
   arcane: {
     id: "arcane",
     name: "魔道",
+    icon: "🔮",
     kind: "origin",
     color: "#c084fc",
     desc: "魔力の使い手。スキルの回転と威力が上がる。",
@@ -72,6 +77,7 @@ export const TRAITS = {
   shadow: {
     id: "shadow",
     name: "影",
+    icon: "🌙",
     kind: "origin",
     color: "#46367a",
     desc: "闇に紛れて仕留める者たち。手数で押す。",
@@ -84,6 +90,7 @@ export const TRAITS = {
   royal: {
     id: "royal",
     name: "王家",
+    icon: "👑",
     kind: "origin",
     color: "#f2c14e",
     desc: "王に仕える精鋭。開幕からシールドを張る。",
@@ -100,6 +107,7 @@ export const TRAITS = {
   beast: {
     id: "beast",
     name: "獣",
+    icon: "🐾",
     kind: "origin",
     color: "#a3b18a",
     desc: "群れで駆ける野生。打たれ強く、足が速い。",
@@ -120,6 +128,7 @@ export const TRAITS = {
   demon: {
     id: "demon",
     name: "魔族",
+    icon: "😈",
     kind: "origin",
     color: "#e0457b",
     desc: "冥府の眷属。攻撃にもスキルにも呪いが乗る。",
@@ -141,6 +150,7 @@ export const TRAITS = {
   heavy: {
     id: "heavy",
     name: "重装",
+    icon: "🛡️",
     kind: "class",
     color: "#c9b18a",
     desc: "前線を支える壁役。",
@@ -157,6 +167,7 @@ export const TRAITS = {
   blade: {
     id: "blade",
     name: "剣士",
+    icon: "⚔️",
     kind: "class",
     color: "#e2533f",
     desc: "刃で押し切る近接職。",
@@ -169,6 +180,7 @@ export const TRAITS = {
   ranger: {
     id: "ranger",
     name: "射手",
+    icon: "🏹",
     kind: "class",
     color: "#3f7d3a",
     desc: "遠くから撃ち抜く。2種そろえば射程が伸びる。",
@@ -180,6 +192,7 @@ export const TRAITS = {
   mage: {
     id: "mage",
     name: "術士",
+    icon: "🪄",
     kind: "class",
     color: "#38bdf8",
     desc: "呪文を撃ち込む後衛。マナが早く溜まる。",
@@ -192,6 +205,7 @@ export const TRAITS = {
   support: {
     id: "support",
     name: "支援",
+    icon: "✚",
     kind: "class",
     color: "#6ee7d0",
     desc: "味方を支える。効果は陣営全体に及ぶ。",
@@ -208,6 +222,7 @@ export const TRAITS = {
   swift: {
     id: "swift",
     name: "速攻",
+    icon: "⚡",
     kind: "class",
     color: "#8b5cf6",
     desc: "先手を取って崩す。動きが速い。",

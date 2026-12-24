@@ -325,7 +325,7 @@ export class Hud {
 
     this._pop.innerHTML = `
       <div class="traitpop__head" style="--hue:${trait.color}">
-        <span class="traitpop__dot"></span>
+        <span class="traitpop__icon">${trait.icon}</span>
         <span class="traitpop__name">${trait.name}</span>
         <span class="traitpop__kind">${trait.kind === "origin" ? "出自" : "職能"}</span>
         <span class="traitpop__count">盤上 ${count}種</span>
@@ -414,6 +414,7 @@ export class Hud {
 
   /** 特性パネルの1行。敵の編成表でも同じものを使う */
   _traitItem({ trait, count, tier, next }) {
+    const progress = `${count}${next ? `/${next.need}` : ""}`;
     const li = document.createElement("li");
     li.className = "trait";
     li.style.setProperty("--hue", trait.color);
@@ -421,14 +422,16 @@ export class Hud {
     li.dataset.trait = trait.id;
     li.tabIndex = 0;
     li.title = `${trait.name} — クリックで全段階を表示`;
+    // スマホでは名前を隠すので、読み上げ用に残しておく
+    li.setAttribute("aria-label", `${trait.name} ${progress}`);
     li.innerHTML = `
-      <span class="trait__dot"></span>
+      <span class="trait__icon">${trait.icon}</span>
       <span class="trait__name">${trait.name}
         <span class="trait__tier">${
           tier ? tier.text : `あと${next.need - count}種で発動`
         }</span>
       </span>
-      <span class="trait__count">${count}${next ? ` / ${next.need}` : ""}</span>
+      <span class="trait__count">${progress}</span>
     `;
     return li;
   }
