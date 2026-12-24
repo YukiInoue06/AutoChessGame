@@ -441,12 +441,13 @@ export async function createStage(canvas, report) {
   /**
    * 最初の1枚を描く準備（シェーダーのコンパイルと、テクスチャの転送）を済ませる。
    * ここを飛ばすと、画面が出た直後に固まって見える。
+   * @param {{scene: THREE.Scene, camera: THREE.Camera, render: () => void}} view 省くと盤
    */
-  async function warmUp() {
+  async function warmUp(view = { scene, camera, render }) {
     // コンパイルの完了が返らない環境でも、起動だけはできるようにする
     const giveUp = new Promise((resolve) => setTimeout(resolve, 8000));
-    await Promise.race([renderer.compileAsync(scene, camera), giveUp]);
-    render();
+    await Promise.race([renderer.compileAsync(view.scene, view.camera), giveUp]);
+    view.render();
     // 1ピクセル読み戻して、GPU 側の処理が本当に終わるまで待つ
     const gl = renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));

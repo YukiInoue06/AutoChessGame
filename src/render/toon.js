@@ -47,9 +47,10 @@ export function toonMaterial() {
   return mat;
 }
 
-/** 輪郭線。少しふくらませた裏面だけを、元の色を濃くして描く */
-export function outlineMaterial() {
+/** 輪郭線。少しふくらませた裏面だけを、元の色を濃くして描く。太さは盤の画角（44°）に合わせてある */
+export function outlineMaterial(width = 0.0017) {
   return new THREE.ShaderMaterial({
+    uniforms: { width: { value: width } },
     side: THREE.BackSide,
     vertexColors: true,
     toneMapped: false,
@@ -57,6 +58,7 @@ export function outlineMaterial() {
       #include <common>
       #include <skinning_pars_vertex>
       attribute vec3 hull;
+      uniform float width;
       varying vec3 vInk;
       void main() {
         vInk = color.rgb;
@@ -67,7 +69,7 @@ export function outlineMaterial() {
         #include <skinning_vertex>
         vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
         // 距離に比例させて、遠くのコマでも同じ太さの線に見せる
-        mv.xyz += normalize(normalMatrix * objectNormal) * 0.0017 * -mv.z;
+        mv.xyz += normalize(normalMatrix * objectNormal) * width * -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
