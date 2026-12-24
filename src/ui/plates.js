@@ -1,9 +1,12 @@
+import { RARITY } from "../core/units.js";
+
 /**
- * ゲーム中のボタンに使う、金枠の銘板の絵。ホームの大きなボタン（home.js）と同じ意匠。
+ * ゲーム中のボタンとパネルに使う、金枠の絵。ホームの大きなボタン（home.js）と同じ意匠。
  *
  * ボタンの幅は文字や画面で変わるので、絵を「左端・中央・右端」に分けて CSS の border-image で
  * 貼り、中央だけを伸ばす。絵は起動時に作って :root の変数に入れておき、styles.css から
  * var(--wide-blue) のように使う。押している間の絵は --wide-blue-down。
+ * パネルの枠も同じやり方で、四隅はそのまま、辺だけを伸ばす（--frame-panel など）。
  */
 
 /** 上・中・下の色と、両端の宝石 */
@@ -66,15 +69,84 @@ function draw(shape, [top, mid, low, jewel], down) {
   );
 }
 
+/* ---------- パネルの枠 ---------- */
+
+const GOLD =
+  `<linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff6c8"/><stop offset=".3" stop-color="#ffd05a"/>` +
+  `<stop offset=".7" stop-color="#d98f26"/><stop offset="1" stop-color="#ffe08a"/></linearGradient>`;
+
+/** 四隅を丸くえぐった四角。i … 端からの距離、r … えぐりの半径 */
+const notched = (size, i, r, bottom = size - i) => {
+  const a = i + r;
+  const z = size - i;
+  return (
+    `M${a} ${i}H${z - r}A${r} ${r} 0 0 0 ${z} ${a}V${bottom - r}A${r} ${r} 0 0 0 ${z - r} ${bottom}` +
+    `H${a}A${r} ${r} 0 0 0 ${i} ${bottom - r}V${a}A${r} ${r} 0 0 0 ${a} ${i}z`
+  );
+};
+
+/** 四隅の宝石 */
+const stud = (x, y, r, color) =>
+  `<g transform="translate(${x} ${y})" stroke-linejoin="round">` +
+  `<path d="M0-${r}L${r} 0 0 ${r}-${r} 0z" fill="#ffd25a" stroke="#1c0c24" stroke-width="${r * 0.5}" paint-order="stroke"/>` +
+  `<path d="M0-${r * 0.62}L${r * 0.62} 0 0 ${r * 0.62}-${r * 0.62} 0z" fill="${color}"/>` +
+  `<path d="M0-${r * 0.62}L-${r * 0.62} 0 0 0z" fill="#fff" fill-opacity=".55"/></g>`;
+
+const svg = (size, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size * 3}" height="${size * 3}" viewBox="0 0 ${size} ${size}"><defs>${GOLD}</defs>${body}</svg>`;
+
+/** 大きなパネル。金の縁取り・紫の帯・細い内枠の三重。中は塗らず、パネルの地を見せる */
+function panelFrame() {
+  const outer = notched(120, 6, 13);
+  const inner = notched(120, 15.5, 10);
+  const studs = [[10, 10], [110, 10], [10, 110], [110, 110]].map(([x, y]) => stud(x, y, 6.5, "#ff4b62")).join("");
+  return svg(
+    120,
+    `<path d="${outer}" fill="none" stroke="#1c0c24" stroke-width="8"/>` +
+      `<path d="${outer}${inner}" fill="#2b1d55" fill-rule="evenodd"/>` +
+      `<path d="${outer}" fill="none" stroke="url(#g)" stroke-width="4"/>` +
+      `<path d="${inner}" fill="none" stroke="#e7b75a" stroke-width="1.2"/>${studs}`,
+  );
+}
+
+/** 盤の上に浮かぶ小さなパネル。細い一重の枠で、中の色ごと塗る */
+function slimFrame(fill) {
+  const path = notched(60, 3.5, 6);
+  return svg(
+    60,
+    `<path d="${path}" fill="${fill}" stroke="#1c0c24" stroke-width="5" paint-order="stroke"/>` +
+      `<path d="${path}" fill="none" stroke="url(#g)" stroke-width="2"/>`,
+  );
+}
+
+/** ユニットの詳細シート。帯と宝石がレアリティの色になる。下は画面の端まで続くので枠を付けない */
+function sheetFrame(color) {
+  const outer = notched(100, 3, 13, 160);
+  const inner = notched(100, 9, 11, 160);
+  return svg(
+    100,
+    `<path d="${outer}" fill="none" stroke="#1c0c24" stroke-width="6"/>` +
+      `<path d="${outer}${inner}" fill="${color}" fill-rule="evenodd"/>` +
+      `<path d="${outer}" fill="none" stroke="url(#g)" stroke-width="3"/>` +
+      `<path d="${inner}" fill="none" stroke="#1c0c24" stroke-width="1.2"/>` +
+      stud(8.5, 8.5, 6.5, color) + stud(91.5, 8.5, 6.5, color),
+  );
+}
+
 /** 絵を CSS の変数に入れる。data-plates が付くまでは、CSS は枠なしの簡単な姿で出す */
 export function installPlates(root = document.documentElement) {
+  const set = (name, image) =>
+    root.style.setProperty(`--${name}`, `url("data:image/svg+xml,${encodeURIComponent(image)}")`);
+
   for (const [name, colors] of Object.entries(COLORS)) {
     for (const shape of Object.keys(SHAPES)) {
-      for (const down of [false, true]) {
-        const url = `url("data:image/svg+xml,${encodeURIComponent(draw(shape, colors, down))}")`;
-        root.style.setProperty(`--${shape}-${name}${down ? "-down" : ""}`, url);
-      }
+      set(`${shape}-${name}`, draw(shape, colors, false));
+      set(`${shape}-${name}-down`, draw(shape, colors, true));
     }
   }
+  set("frame-panel", panelFrame());
+  set("frame-slim", slimFrame("rgba(15,20,34,.84)"));
+  set("frame-slim-solid", slimFrame("#121728"));
+  for (const r of RARITY) if (r) set(`frame-sheet-${r.id}`, sheetFrame(r.color));
   root.dataset.plates = "true";
 }

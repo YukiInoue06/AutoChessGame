@@ -31,7 +31,7 @@
   --bg: #0a0d16;
   --panel: rgba(15, 20, 34, 0.82);
   --panel-solid: #121728;
-  --line: rgba(140, 170, 220, 0.18);
+  --line: rgba(240, 206, 136, 0.2); /* 区切りの細い線。枠の金になじませる */
   --text: #e8eefc;
   --muted: #8fa0bd;
   --ally: #5ad2ff;
@@ -158,14 +158,28 @@ html, body {
   gap: 12px;
   pointer-events: none;
 }
+/*
+ * 盤の上に浮かぶパネルの金枠（絵は plates.js）。中の色も絵が塗る。
+ * 枠は 3px 外へ広げて描き、場所は取らない。角丸は、背景のぼかしを枠の内側に収めるためのもの。
+ */
+.topbar__slot,
+.actionbar,
+.log,
+.traits,
+.inspector,
+.toast,
+.traitpop {
+  border: 1px solid transparent;
+  border-radius: 15px;
+  border-image: var(--frame-slim) 25% fill / 15px / 3px;
+}
+.toast,
+.traitpop { border-image-source: var(--frame-slim-solid); }
 .topbar__slot {
   display: flex;
   align-items: center;
   gap: 8px;
   pointer-events: auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 8px 14px;
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
@@ -290,9 +304,6 @@ html, body {
   display: flex;
   align-items: center;
   gap: 18px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   padding: 10px 14px 10px 20px;
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
@@ -323,11 +334,7 @@ html, body {
   left: 50%;
   bottom: 110px;
   transform: translate(-50%, 10px);
-  background: rgba(20, 26, 44, 0.95);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--gold);
-  border-radius: 10px;
-  padding: 9px 16px;
+  padding: 9px 17px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -765,9 +772,6 @@ html, body {
   max-height: 44vh;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -778,7 +782,7 @@ html, body {
 .log__title {
   font-size: 10px;
   letter-spacing: 0.18em;
-  color: var(--muted);
+  color: #ecd096;
   padding: 9px 14px;
   border-bottom: 1px solid var(--line);
 }
@@ -815,9 +819,6 @@ html, body {
 
 /* ---------- 特性（組み合わせバフ） ---------- */
 .traits {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
   overflow: hidden;
@@ -830,7 +831,7 @@ html, body {
 .traits__title {
   font-size: 10px;
   letter-spacing: 0.18em;
-  color: var(--muted);
+  color: #ecd096;
   padding: 9px 14px;
   border-bottom: 1px solid var(--line);
 }
@@ -880,9 +881,6 @@ html, body {
 /* ---------- インスペクタ ---------- */
 .inspector {
   width: 100%;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
   padding: 14px;
@@ -1016,12 +1014,13 @@ html, body {
   width: min(460px, 100%);
   max-height: 86vh;
   overflow-y: auto;
-  background: var(--panel-solid);
-  border: 1px solid var(--line);
-  border-bottom: none;
-  border-radius: 18px 18px 0 0;
+  /* 金枠の内側の帯が、レアリティの色になる */
+  background: var(--panel-solid) padding-box;
+  border: solid transparent;
+  border-width: 10px 9px 0;
+  border-image: var(--frame-sheet, var(--frame-sheet-common)) 26% 26% 0 / 26px 26px 0;
   box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6);
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 9px 8px calc(16px + env(safe-area-inset-bottom));
   animation: sheetUp 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 @keyframes sheetUp { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1047,7 +1046,10 @@ html, body {
   border-color: color-mix(in srgb, var(--rarity, var(--gold)) 55%, transparent);
   color: var(--rarity, var(--gold));
 }
-.unitsheet { border-top: 3px solid var(--rarity, var(--line)); }
+.unitsheet[data-rarity="uncommon"] { --frame-sheet: var(--frame-sheet-uncommon); }
+.unitsheet[data-rarity="rare"] { --frame-sheet: var(--frame-sheet-rare); }
+.unitsheet[data-rarity="epic"] { --frame-sheet: var(--frame-sheet-epic); }
+.unitsheet[data-rarity="legendary"] { --frame-sheet: var(--frame-sheet-legendary); }
 .unitsheet__rarity { font-weight: 800; color: var(--rarity, var(--muted)); }
 .unitsheet__traits { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 11px; }
 
@@ -1087,9 +1089,6 @@ html, body {
   position: fixed;
   z-index: 46; /* 詳細シート(42)よりさらに上 */
   width: min(310px, calc(100vw - 24px));
-  background: var(--panel-solid);
-  border: 1px solid var(--line);
-  border-radius: 14px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
   padding: 14px;
   animation: popIn 0.16s ease;
@@ -1220,11 +1219,12 @@ html, body {
   width: min(1180px, 95vw);
   max-height: 88vh;
   overflow-y: auto;
-  background: linear-gradient(160deg, #161d33, #0d1122);
-  border: 1px solid var(--line);
-  border-radius: 22px;
+  /* 枠は border の上に描くので、中身がスクロールしても動かない。四隅の飾りは余白まで入り込む */
+  background: linear-gradient(160deg, #161d33, #0d1122) padding-box;
+  border: 13px solid transparent;
+  border-image: var(--frame-panel) 25% / 30px / 3px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
-  padding: clamp(22px, 4vw, 38px);
+  padding: calc(clamp(22px, 4vw, 38px) - 12px);
   animation: panelIn 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 @keyframes panelIn { from { opacity: 0; transform: translateY(22px) scale(0.97); } to { opacity: 1; transform: none; } }
@@ -1240,8 +1240,66 @@ html, body {
   color: transparent;
 }
 .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 14px; letter-spacing: 0.1em; }
-.overlay h2 { margin: 0 0 4px; font-size: 26px; }
-.overlay h3 { margin: 22px 0 10px; font-size: 14px; letter-spacing: 0.12em; color: var(--muted); font-weight: 700; }
+/* 見出し。ボタンの枠と同じ金の文字に、宝石を1つ添える */
+.overlay h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2; /* 下の飾り線のぶんを、行間で取り返す */
+  letter-spacing: 0.04em;
+  color: #ffd05a;
+  background: linear-gradient(#fff6c8 18%, #ffd766 46%, #e39a2c 62%, #ffe08a 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1.5px 0 #1c0c24) drop-shadow(0 0 1px #1c0c24);
+}
+.overlay h2::before {
+  content: "";
+  display: inline-block;
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0.5em 0.14em 0.16em;
+  vertical-align: middle;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #ffb3bd 48%, #ff4b62 50%);
+  box-shadow: 0 0 0 2px #ffd25a, 0 0 0 3px #1c0c24;
+}
+/* 見出しの下の飾り線。左の見出しから右へ消えていく */
+.shop__head,
+.overlay__panel > h2 {
+  padding-bottom: 5px;
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, #ffe08a, #d98f26 45%, rgba(217, 143, 38, 0)) 1;
+}
+@media (max-width: 380px) {
+  .overlay h2 { font-size: 24px; } /* 右の添え書きまで1行に収める */
+}
+/* 小見出し。小さな菱形で始まり、金の線が右端まで続く */
+.overlay h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 10px;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: #ecd096;
+  font-weight: 700;
+}
+.overlay h3::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  transform: rotate(45deg);
+  background: #ffd05a;
+}
+.overlay h3::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 208, 90, 0.5), rgba(255, 208, 90, 0));
+}
 .overlay p { color: #c3cee4; line-height: 1.75; font-size: 14px; }
 .overlay .lettering { font-size: clamp(32px, 9.5vw, 46px); margin: 2px 0 10px 0.08em; }
 
@@ -1546,7 +1604,7 @@ html, body {
   overflow: hidden;
   overflow: clip; /* hidden だと、はみ出した飾りのぶんスクロールできてしまう */
   border: 0;
-  border-radius: 0;
+  border-image: none;
   background: none;
   box-shadow: none;
   animation: none;
@@ -2201,7 +2259,6 @@ kbd {
   .stat__value--life { letter-spacing: -0.08em; }
   .stat__value { font-size: 16px; }
   .btn--ghost { --cap: 11px; padding: 5px 9px; font-size: 12px; }
-  .overlay__panel { border-radius: 18px; }
   .overlay__actions { justify-content: stretch; }
   .overlay__actions .btn { flex: 1 1 auto; }
   /* カードは3列。ステータスとスキルは詰め込まず、タップで出す詳細シートへ寄せる */
