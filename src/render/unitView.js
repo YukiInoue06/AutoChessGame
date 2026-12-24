@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { createPieceModel, PIECE_HEIGHT } from "./pieces.js";
 import { worldOf, COLORS } from "./scene.js";
+import { colorOf } from "../core/units.js";
 
 const BAR_W = 160;
 const BAR_H = 52;
@@ -12,37 +13,57 @@ const BAR_H = 52;
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
-function teamMaterials(team) {
-  if (team === "player") {
-    return {
-      body: new THREE.MeshStandardMaterial({
-        color: 0xf2eee4,
-        roughness: 0.34,
-        metalness: 0.22,
-        emissive: new THREE.Color(0x0d2436),
-        emissiveIntensity: 1,
-      }),
-      accent: new THREE.MeshStandardMaterial({
-        color: 0x7fdcff,
-        roughness: 0.2,
-        metalness: 0.65,
-        emissive: new THREE.Color(0x1c5f80),
-      }),
-    };
-  }
+/** 陣営の地の色。ここからユニット固有色へ寄せていく */
+const BODY_BASE = { player: 0xf2eee4, enemy: 0x252938 };
+/**
+ * 固有色をそのまま塗ると陣営の明暗が崩れるので、
+ * 味方は明るく、敵は暗く寄せた色を作ってから混ぜる。
+ */
+const TONE = { player: 0.28, enemy: 0.6 }; // 味方: 白へ寄せる量 / 敵: 暗くする倍率
+const BODY_TINT = { player: 0.62, enemy: 0.7 }; // 地の色からどれだけ寄せるか
+/** 被弾フラッシュを戻すときの emissive */
+export const BASE_EMISSIVE = { player: 0x0d2436, enemy: 0x2a0d12 };
+
+/**
+ * 陣営 × ユニット固有色のマテリアル。
+ *
+ * 20種類に増えて白一色では見分けがつかないので、
+ *  - body   … 陣営の地の色をユニット色へ少しだけ寄せたもの（明暗で陣営がわかる）
+ *  - accent … ユニット色そのもの（兜・武器・装飾に出る）
+ * という配分にしている。
+ * ジョブ系はローポリなので flatShading で面を立たせる。
+ */
+function teamMaterials(team, { lowPoly = false, tint = 0xffffff } = {}) {
+  const ally = team === "player";
+  const unit = new THREE.Color(tint);
+
+  // 陣営に合わせて明度を寄せたユニット色
+  const toned = ally
+    ? unit.clone().lerp(new THREE.Color(0xffffff), TONE.player)
+    : unit.clone().multiplyScalar(TONE.enemy);
+
+  const body = new THREE.Color(BODY_BASE[ally ? "player" : "enemy"]).lerp(
+    toned,
+    BODY_TINT[ally ? "player" : "enemy"],
+  );
+  // 差し色は body より彩度を上げて、兜や武器が浮き出るようにする
+  const accent = ally ? unit.clone() : unit.clone().multiplyScalar(0.95);
+
   return {
     body: new THREE.MeshStandardMaterial({
-      color: 0x272b3c,
-      roughness: 0.38,
-      metalness: 0.42,
-      emissive: new THREE.Color(0x2a0d12),
+      color: body,
+      roughness: ally ? 0.36 : 0.4,
+      metalness: ally ? 0.2 : 0.38,
+      emissive: new THREE.Color(BASE_EMISSIVE[ally ? "player" : "enemy"]),
       emissiveIntensity: 1,
+      flatShading: lowPoly,
     }),
     accent: new THREE.MeshStandardMaterial({
-      color: 0xff9a9a,
-      roughness: 0.22,
-      metalness: 0.6,
-      emissive: new THREE.Color(0x6b1e1e),
+      color: accent,
+      roughness: 0.24,
+      metalness: 0.55,
+      emissive: unit.clone().multiplyScalar(ally ? 0.16 : 0.12),
+      flatShading: lowPoly,
     }),
   };
 }
@@ -51,8 +72,9 @@ export class UnitView {
   /**
    * @param {object} unit battle.js のユニット実体
    * @param {THREE.Group} layer
+   * @param {{animateSpawn?: boolean}} opts
    */
-  constructor(unit, layer) {
+  constructor(unit, layer, { animateSpawn = true } = {}) {
     this.unit = unit;
     this.layer = layer;
     this.dead = false;
@@ -64,7 +86,10 @@ export class UnitView {
     this.basePos = worldOf(unit.tile);
     this.group.position.copy(this.basePos);
 
-    this.materials = teamMaterials(unit.team);
+    this.materials = teamMaterials(unit.team, {
+      lowPoly: unit.def.family === "job",
+      tint: colorOf(unit.typeId),
+    });
     this.model = createPieceModel(unit.typeId, this.materials);
     // 相手陣を向かせる
     this.model.rotation.y = unit.team === "player" ? 0 : Math.PI;
@@ -102,10 +127,23 @@ export class UnitView {
     this._lastBarKey = "";
     this.selected = false;
     this.hovered = false;
+    /** 控え（ベンチ）にいるか。小さく・くすんだ表示にする */
+    this.benched = false;
+    this.scaleTarget = 1;
 
-    // 登場演出
-    this.group.scale.setScalar(0.01);
-    this.anim.spawn = 0.001;
+    if (animateSpawn) {
+      this.group.scale.setScalar(0.01);
+      this.anim.spawn = 0.001;
+    } else {
+      this.anim.spawn = null;
+      this.group.scale.setScalar(1);
+    }
+  }
+
+  /** 控えに置かれているかを設定する */
+  setBenched(on) {
+    this.benched = on;
+    this.scaleTarget = on ? 0.78 : 1;
   }
 
   // ------------------------------------------------------------------ バー
@@ -136,6 +174,7 @@ export class UnitView {
 
   drawBar() {
     const u = this.unit;
+    this.barSprite.visible = !this.benched && !this.dead;
     const hpR = Math.max(0, u.hp / u.maxHp);
     const shR = Math.min(1, u.shield / u.maxHp);
     const mpR = u.manaMax > 0 ? Math.min(1, u.mana / u.manaMax) : 0;
@@ -287,11 +326,14 @@ export class UnitView {
     // 登場
     if (a.spawn !== null && a.spawn < 1 && !this.dead) {
       a.spawn = Math.min(1, a.spawn + dt / 0.35);
-      const s = easeOutCubic(a.spawn);
-      this.group.scale.setScalar(s * (1 + 0.12 * (1 - s)));
-      if (a.spawn >= 1) {
-        a.spawn = null;
-        this.group.scale.setScalar(1);
+      const k = easeOutCubic(a.spawn);
+      this.group.scale.setScalar(this.scaleTarget * k * (1 + 0.12 * (1 - k)));
+      if (a.spawn >= 1) a.spawn = null;
+    } else if (a.spawn === null && !this.dead) {
+      // 出撃/控えの切り替えでなめらかに大きさを変える
+      const cur = this.group.scale.x;
+      if (Math.abs(cur - this.scaleTarget) > 0.002) {
+        this.group.scale.setScalar(cur + (this.scaleTarget - cur) * Math.min(1, dt * 10));
       }
     }
 
@@ -361,19 +403,25 @@ export class UnitView {
       if (a.flash === 0) {
         this.pulseColor = null;
         this.materials.body.emissive.setHex(
-          this.unit.team === "player" ? 0x0d2436 : 0x2a0d12,
+          BASE_EMISSIVE[this.unit.team === "player" ? "player" : "enemy"],
         );
       }
     }
 
     // リング（選択・ホバー・マナ満タンで強調）
-    const manaFull = this.unit.mana >= this.unit.manaMax;
-    let ringOpacity = 0.45;
+    const manaFull = !this.benched && this.unit.mana >= this.unit.manaMax;
+    let ringOpacity = this.benched ? 0.22 : 0.45;
     if (manaFull) ringOpacity = 0.55 + Math.sin(elapsed * 8) * 0.35;
     if (this.hovered) ringOpacity = Math.max(ringOpacity, 0.8);
     if (this.selected) ringOpacity = 0.7 + Math.sin(elapsed * 6) * 0.3;
     this.ring.material.opacity = ringOpacity;
-    this.ring.material.color.copy(manaFull ? new THREE.Color(0xffe27a) : this.teamColor);
+    this.ring.material.color.copy(
+      manaFull
+        ? new THREE.Color(0xffe27a)
+        : this.benched
+          ? new THREE.Color(0x8fa0bd)
+          : this.teamColor,
+    );
     const ringScale = this.selected ? 1.12 + Math.sin(elapsed * 6) * 0.05 : 1;
     this.ring.scale.setScalar(ringScale);
 
