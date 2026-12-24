@@ -319,28 +319,63 @@ html, body {
 }
 .stat__value--life { color: var(--enemy); }
 .stat__value--gold { color: var(--gold); }
-.stat__value--level { color: var(--ally); }
 
-/* 経験値バー */
-.xpbar {
+/*
+ * バー。経験値もカードの能力も、ローディングのバーと同じ形と塗りにする。
+ * 中身を先のとがった形に切り抜き、その上から金の縁（plates.js）を重ねる。
+ */
+.gauge {
+  --tall: 10px;
+  --fill: #7cc4ff, #3f7cf0 50%, #2a3fb4;
+  position: relative;
   display: block;
-  width: 46px;
-  height: 4px;
-  margin-top: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
+  height: var(--tall);
+  background: linear-gradient(#170b2a, #35205c);
+  clip-path: polygon(calc(var(--tall) * 0.5) 0, calc(100% - var(--tall) * 0.5) 0, 100% 50%, calc(100% - var(--tall) * 0.5) 100%, calc(var(--tall) * 0.5) 100%, 0 50%);
 }
-.xpbar--wide { width: 100%; height: 7px; margin-top: 6px; }
-.xpbar__fill {
+.gauge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image: var(--frame-gauge) 0 20% fill / 0 calc(var(--tall) * 0.6);
+}
+.gauge__fill {
   display: block;
   height: 100%;
   width: 0;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #5ad2ff, #7d5cff);
+  background: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.12) 46%, transparent 47%), linear-gradient(var(--fill));
   transition: width 0.25s ease;
 }
-.xpbar__fill[data-max="true"] { background: var(--gold); }
+.gauge--hp { --fill: #86efac, #22b45c 50%, #0e7a3c; }
+.gauge--atk { --fill: #ffb27a, #ee5a36 50%, #a62a1e; }
+.gauge--rng { --fill: #c4b0ff, #7f5cf0 50%, #4a30b0; }
+.gauge__fill[data-max="true"] { --fill: #fff0a8, #f0b038 50%, #b06a14; }
+
+/* レベルの数字。定跡の紋章と同じ板に載せる */
+.levelbadge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--badge-level) center / 100% 100%;
+  font-size: 15px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fffbe8;
+  text-shadow: 0 0 2px #1c0c24, 0 1px 1px #1c0c24, 0 -1px 1px #1c0c24, 1px 0 1px #1c0c24, -1px 0 1px #1c0c24;
+}
+.stat__level { display: flex; align-items: center; gap: 4px; }
+/* 上の見出しにかからないよう、はみ出すぶんは下へ逃がす */
+.stat__level .levelbadge { width: 26px; height: 26px; margin: 1px 0 -5px; }
+.stat__level .gauge { width: 44px; margin-top: 5px; }
+
+/* スクロールバーも枠と同じ金に */
+.overlay__panel,
+.traits__list,
+.log__list,
+.inspector { scrollbar-width: thin; scrollbar-color: #b08a4e rgba(255, 255, 255, 0.05); }
 
 /* ---------- ボタン ---------- */
 /*
@@ -470,35 +505,42 @@ html, body {
   align-items: center;
   margin-top: 14px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid transparent;
   border-radius: 14px;
+  border-image: var(--frame-choice) 25% / 15px / 2px;
+}
+/* 紋章の右に、レベルと経験値・バーの2段。全体を押すと出現率が開く */
+.shop__level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 14px;
 }
 .shop__levelHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
+  display: grid;
+  grid-template: "badge label exp caret" auto "badge gauge gauge gauge" auto / auto auto 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: 0;
   font-size: 12.5px;
   font-family: inherit;
-  color: var(--muted);
+  color: #ecd096;
   background: none;
   border: 0;
-  padding: 2px 0;
   cursor: pointer;
   text-align: left;
 }
-.shop__levelHead:hover { color: var(--text); }
-.shop__levelHead b { font-size: 18px; color: var(--ally); }
-.shop__caret {
-  margin-left: auto;
-  font-size: 10px;
-  transition: transform 0.16s ease;
-}
-.shop__levelHead[aria-expanded="true"] .shop__caret { transform: rotate(180deg); }
+.shop__levelHead:hover { color: #fff; }
+.shop__levelHead .levelbadge { grid-area: badge; width: 40px; height: 40px; font-size: 21px; }
+.shop__levelHead .gauge { grid-area: gauge; --tall: 13px; }
+.shop__levelLabel { grid-area: label; }
+.shop__exp { grid-area: exp; justify-self: end; color: var(--text); font-variant-numeric: tabular-nums; }
+.shop__caret { grid-area: caret; }
 .shop__odds[hidden] { display: none; }
 .shop__odds {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 5px 10px;
@@ -635,7 +677,8 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   .opening__name { font-size: 13px; }
 }
 /* 開くと上を向く山形 */
-.opening__caret {
+.opening__caret,
+.shop__caret {
   flex: none;
   width: 7px;
   height: 7px;
@@ -645,7 +688,8 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   transform: rotate(45deg);
   transition: transform 0.16s ease, margin 0.16s ease;
 }
-.opening[data-open="true"] .opening__caret { transform: rotate(-135deg); margin-top: 4px; }
+.opening[data-open="true"] .opening__caret,
+.shop__levelHead[aria-expanded="true"] .shop__caret { transform: rotate(-135deg); margin-top: 4px; }
 .opening__body { display: none; padding: 0 14px 11px 61px; }
 .opening[data-open="true"] .opening__body { display: block; }
 .overlay .opening__desc { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: #e4dcd0; }
@@ -743,13 +787,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .shop__sub { margin: 0; font-size: 13px; color: var(--muted); }
 .shop__sub b { color: var(--text); }
 
-/* ゴールドはレベル行の右端。独立した枠は持たせない */
-.shop__levelTop {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-.shop__levelTop .shop__levelHead { flex: 1 1 auto; min-width: 0; }
+/* ゴールドはレベルの右。独立した枠は持たせない */
 .shop__wallet {
   flex: none;
   font-size: 13px;
@@ -901,7 +939,6 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   overflow-y: auto;
   font-size: 12px;
   line-height: 1.55;
-  scrollbar-width: thin;
 }
 .log__list li { opacity: 0; animation: logIn 0.28s ease forwards; }
 .log__list li + li { margin-top: 3px; }
@@ -948,7 +985,6 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   padding: 6px;
   list-style: none;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .trait {
   display: grid;
@@ -2160,17 +2196,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .card__traits .traitchip { font-size: 9px; padding: 1px 6px; }
 .card__bars { margin-top: 10px; display: grid; gap: 4px; }
 .bar { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 6px; font-size: 9px; color: var(--muted); }
-.bar__track {
-  display: block;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-.bar__fill { display: block; height: 100%; border-radius: 3px; }
-.bar__fill--hp { background: linear-gradient(90deg, #4ade80, #22c55e); }
-.bar__fill--atk { background: linear-gradient(90deg, #fb923c, #ef4444); }
-.bar__fill--rng { background: linear-gradient(90deg, #60a5fa, #818cf8); }
+.bar .gauge { --tall: 8px; }
 .card__skill {
   margin-top: 8px;
   font-size: 10.5px;
@@ -2351,6 +2377,9 @@ kbd {
   .stat__label { letter-spacing: 0; white-space: nowrap; }
   .stat__value--life { letter-spacing: -0.08em; }
   .stat__value { font-size: 16px; }
+  .stat__level { gap: 2px; }
+  .stat__level .levelbadge { width: 22px; height: 22px; margin-bottom: -5px; font-size: 13px; }
+  .stat__level .gauge { --tall: 9px; width: 30px; }
   .btn--ghost { --cap: 11px; padding: 5px 9px; font-size: 12px; }
   .overlay__actions { justify-content: stretch; }
   .overlay__actions .btn { flex: 1 1 auto; }
@@ -2415,6 +2444,7 @@ kbd {
 .overlay h3,
 .btn,
 .stat__value,
+.levelbadge,
 .opening__name,
 .card__name,
 .trait__name,

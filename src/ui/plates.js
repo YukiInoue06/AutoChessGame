@@ -1,4 +1,5 @@
 import { RARITY } from "../core/units.js";
+import { emblem } from "./emblems.js";
 
 /**
  * ゲーム中のボタンとパネルに使う、金枠の絵。ホームの大きなボタン（home.js）と同じ意匠。
@@ -130,6 +131,15 @@ function choiceFrame(on) {
   );
 }
 
+/**
+ * バーの縁。ローディングのバーと同じ、両端のとがった形。
+ * 横 120 のうち左右 24 ずつが、伸ばさない端。中身の上に重ねるので、真ん中は空けておく
+ */
+const gaugeFrame = () =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120" viewBox="0 0 120 40" preserveAspectRatio="none"><defs>${GOLD}</defs>` +
+  `<g fill="none" stroke-linejoin="round"><path d="M20 4H100L115 20 100 36H20L5 20z" stroke="#1c0c24" stroke-width="11"/>` +
+  `<path d="M20 4H100L115 20 100 36H20L5 20z" stroke="url(#g)" stroke-width="5.5"/></g></svg>`;
+
 /** ユニットの詳細シート。帯と宝石がレアリティの色になる。下は画面の端まで続くので枠を付けない */
 function sheetFrame(color) {
   const outer = notched(100, 3, 13, 160);
@@ -158,6 +168,8 @@ export function installPlates(root = document.documentElement) {
   set("frame-panel", panelFrame());
   set("frame-slim", slimFrame("rgba(15,20,34,.84)"));
   set("frame-slim-solid", slimFrame("#121728"));
+  set("frame-gauge", gaugeFrame());
+  set("badge-level", emblem("", "#3f7cf0"));
   set("frame-choice", choiceFrame(false));
   set("frame-choice-on", choiceFrame(true));
   for (const r of RARITY) if (r) set(`frame-sheet-${r.id}`, sheetFrame(r.color));
