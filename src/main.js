@@ -753,7 +753,7 @@ async function boot() {
   effects.clear();
   await fontsReady;
   loading.finish();
-  prepareCharacters(() => showcase.prepare());
+  prepareCharacters((typeId, team) => showcase.face(typeId, team));
   requestAnimationFrame(frame);
 
   // ホーム → ラン → ゲームオーバー → ホーム、をずっと繰り返す
