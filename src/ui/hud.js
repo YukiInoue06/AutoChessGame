@@ -22,31 +22,14 @@ import {
   XP_BUY_AMOUNT,
   shopOddsFor,
 } from "../core/game.js";
+import { homeScreen } from "./home.js";
 import { lettering } from "./verdict.js";
 
 const $ = (id) => document.getElementById(id);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 /** プレイを押してから、暗転しきるまで（ミリ秒）。styles.css の homeLeave と合わせる */
-const HOME_LEAVE = 320;
-
-/** ロゴの後ろに飾る、交差した剣と王冠。剣は寝かせて、柄を2行目の両脇に出す */
-const EMBLEM = (() => {
-  const sword = (turn) => `
-    <g transform="translate(0 6) rotate(${turn})">
-      <path class="emblem__blade" d="M-10 130V-190L0-212 10-190V130z"/>
-      <path class="emblem__light" d="M-10 130V-190L0-212V130z"/>
-      <path class="emblem__gold" d="M-34 128h68v13h-68zM-7 141H7v42H-7z"/>
-      <circle class="emblem__gold" cy="190" r="12"/>
-    </g>`;
-  return `<svg class="emblem" viewBox="-215 -170 430 270" aria-hidden="true">
-    ${sword(-70)}${sword(70)}
-    <g transform="translate(0 -96)">
-      <path class="emblem__gold" d="M-50 34L-62-20-31 2 0-42 31 2 62-20 50 34z"/>
-      <g class="emblem__gold"><circle cx="-62" cy="-24" r="9"/><circle cy="-47" r="10"/><circle cx="62" cy="-24" r="9"/></g>
-    </g>
-  </svg>`;
-})();
+const HOME_LEAVE = 460;
 
 export class Hud {
   constructor({
@@ -755,40 +738,10 @@ export class Hud {
    */
   showHome({ best = 0, points = 0, gained = null } = {}) {
     return new Promise((resolve) => {
-      // 初挑戦のときだけ、遊びかたのボタンを目立たせる
-      const firstTime = best === 0 && points === 0;
       this.el.hud.hidden = true;
 
-      const render = () => {
-        const p = this._openOverlay(
-          `
-          <div class="home">
-            <div class="home__bar">
-              <div class="home__stat">
-                <span class="home__statLabel">自己ベスト</span>
-                <span class="home__statValue">${best > 0 ? `R${best}` : "—"}</span>
-              </div>
-              <div class="home__stat home__stat--points">
-                <span class="home__statLabel">ポイント</span>
-                <span class="home__statValue">${points.toLocaleString("ja-JP")}</span>
-                ${gained ? `<span class="home__statGain">+${gained.toLocaleString("ja-JP")}</span>` : ""}
-              </div>
-            </div>
-
-            <h1 class="home__logo" aria-label="AUTO CHESS ARENA">
-              ${EMBLEM}
-              ${lettering("AUTO CHESS", "win")}
-              ${lettering("ARENA", "win")}
-            </h1>
-
-            <div class="home__actions">
-              <button class="btn btn--primary btn--play" data-act="play">プレイ</button>
-              <button class="btn home__help" data-act="help" data-first="${firstTime}">遊びかた</button>
-            </div>
-          </div>
-        `,
-          "home",
-        );
+      const render = (intro) => {
+        const p = this._openOverlay(homeScreen({ best, points, gained, intro }), "home");
         this._on(p.querySelector('[data-act="play"]'), "click", async () => {
           if (this.el.overlay.dataset.leaving) return;
           // いったん暗転させて、集合絵から盤へ切り替わる瞬間を隠す
@@ -801,11 +754,12 @@ export class Hud {
         });
         // 遊びかたは同じオーバーレイを使うので、閉じたらホームを描き直す
         this._on(p.querySelector('[data-act="help"]'), "click", () =>
-          this.showHelp({ onClose: render }),
+          this.showHelp({ onClose: () => render("none") }),
         );
       };
 
-      render();
+      // ロゴの登場は、ローディングが消えるのを待ってから
+      render(gained == null ? "boot" : "back");
     });
   }
 

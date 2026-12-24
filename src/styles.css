@@ -1279,6 +1279,15 @@ html, body {
   --fill3: #ff8a4c;
   --fill4: #a31c1c;
 }
+.lettering[data-tone="play"] {
+  --edge: #14265e;
+  --rim: #ffffff;
+  --fill0: #ffffff;
+  --fill1: #fffbe6;
+  --fill2: #ffe28c;
+  --fill3: #fff6cc;
+  --fill4: #ffd25a;
+}
 .lettering text { font: 800 100px var(--font-display); }
 .lettering g { stroke-linejoin: round; }
 .lettering__edge { fill: var(--edge); stroke: var(--edge); stroke-width: 24px; }
@@ -1413,9 +1422,9 @@ html, body {
 
 /* 見出し。1文字ずつ打ち込み、全部そろったところで一度ふくらむ */
 .verdict .lettering { transform-origin: center; animation: verdictPulse 0.42s 0.56s ease-out both; }
-.verdict .lettering text { transform-box: fill-box; transform-origin: center; animation: verdictStamp 0.3s calc(0.14s + var(--i) * 0.055s) cubic-bezier(0.2, 0.8, 0.3, 1) both; }
-.verdict .lettering__shine { animation: verdictShine 0.8s 1.05s ease-in-out both; }
-@keyframes verdictStamp {
+.verdict .lettering text { transform-box: fill-box; transform-origin: center; animation: letterStamp 0.3s calc(0.14s + var(--i) * 0.055s) cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.verdict .lettering__shine { animation: letterShine 0.8s 1.05s ease-in-out both; }
+@keyframes letterStamp {
   0% { opacity: 0; transform: translateY(-0.12em) scale(2.5); }
   55% { opacity: 1; transform: scale(0.92); }
   100% { opacity: 1; transform: none; }
@@ -1425,7 +1434,7 @@ html, body {
   35% { transform: scale(1.09); }
   100% { transform: none; }
 }
-@keyframes verdictShine { from { transform: skewX(-18deg); } to { transform: translateX(var(--far)) skewX(-18deg); } }
+@keyframes letterShine { from { transform: skewX(-18deg); } to { transform: translateX(var(--far)) skewX(-18deg); } }
 /* 負けは上から重く落ちて、画面ごと揺れる */
 .verdict[data-tone="lose"] .lettering { animation: none; }
 .verdict[data-tone="lose"] .lettering text {
@@ -1529,6 +1538,7 @@ html, body {
   max-height: none;
   padding: 0;
   overflow: hidden;
+  overflow: clip; /* hidden だと、はみ出した飾りのぶんスクロールできてしまう */
   border: 0;
   border-radius: 0;
   background: none;
@@ -1544,7 +1554,7 @@ html, body {
   opacity: 0;
   pointer-events: none;
 }
-.overlay[data-leaving]::after { animation: homeLeave 0.32s ease-in both; }
+.overlay[data-leaving]::after { animation: homeLeave 0.32s 0.14s ease-in both; }
 @keyframes homeLeave { to { opacity: 1; } }
 
 .home {
@@ -1555,7 +1565,7 @@ html, body {
   padding:
     max(14px, env(safe-area-inset-top))
     max(14px, env(safe-area-inset-right))
-    max(26px, calc(env(safe-area-inset-bottom) + 14px))
+    max(18px, calc(env(safe-area-inset-bottom) + 8px))
     max(14px, env(safe-area-inset-left));
 }
 .home__bar {
@@ -1598,6 +1608,13 @@ html, body {
   to { opacity: 1; transform: none; }
 }
 
+/* ---- ロゴ ----
+ * 現れる順の時刻は、すべて --t からの秒数。
+ * 遊びかたから戻ったときは --t を過去にずらし、出そろった姿から始める。
+ */
+.home { --t: 0.05s; }
+.home[data-intro="boot"] { --t: 0.35s; }
+.home[data-intro="none"] { --t: -9s; }
 .home__logo {
   /* 1em = 1行目の文字の大きさ */
   font-size: min(11.4vw, 7.8vh, 78px);
@@ -1605,52 +1622,245 @@ html, body {
   display: grid;
   justify-items: center;
   margin: 0.72em 0 0;
-  filter: drop-shadow(0 0.08em 0.16em rgba(24, 6, 40, 0.55));
+  animation: logoFloat 5.4s calc(var(--t) + 2.4s) ease-in-out infinite;
+}
+@keyframes logoFloat { 50% { transform: translateY(-0.07em); } }
+.home__logo > :not(.logo__words) { position: absolute; }
+.logo__words {
+  display: grid;
+  justify-items: center;
+  animation: logoLand 0.42s calc(var(--t) + 1.36s) ease-out both;
 }
 .overlay .home__logo .lettering { font-size: 1em; margin: 0; }
 .overlay .home__logo .lettering + .lettering { font-size: 1.5em; margin-top: -0.1em; }
-.home__logo .lettering { animation: logoIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
-.home__logo .lettering + .lettering { animation-delay: 0.12s; }
-@keyframes logoIn { from { opacity: 0; transform: translateY(-0.35em) scale(1.12); } }
+/* 1文字ずつ打ち込む。2行目は大きいぶん、間を空けて重く */
+.home__logo .lettering { --from: 0.32s; --gap: 0.04s; }
+.home__logo .lettering + .lettering { --from: 0.74s; --gap: 0.075s; }
+.home__logo .lettering text {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: letterStamp 0.3s calc(var(--t) + var(--from) + var(--i) * var(--gap)) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+/* 光は、出そろったあとも6秒に1度走る */
+.home__logo .lettering__shine { animation: logoShine 6s calc(var(--t) + 1.7s) ease-in-out infinite both; }
+.home__logo .lettering + .lettering .lettering__shine { animation-delay: calc(var(--t) + 1.85s); }
+@keyframes logoShine {
+  from { transform: skewX(-18deg); }
+  15%, to { transform: translateX(var(--far)) skewX(-18deg); }
+}
+/* 王冠が降りた勢いで、文字が一度沈む */
+@keyframes logoLand {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(0.07em) scale(1.035, 0.965); }
+  65% { transform: translateY(-0.02em) scale(0.99, 1.01); }
+}
 
-.emblem {
-  position: absolute;
-  z-index: -1;
+/* 後ろを少し暗くして、文字を空から浮かせる */
+.logo__shade {
+  z-index: -2;
   left: 50%;
+  top: 50%;
+  width: 11em;
+  height: 5.6em;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(32, 8, 54, 0.62), rgba(32, 8, 54, 0.34) 55%, transparent);
+  animation: fadeIn 0.6s calc(var(--t) + 0.3s) ease both;
+}
+
+/* 剣と王冠 */
+.crest {
+  z-index: -1;
+  left: calc(50% - 4.05em);
   top: -1.2em;
   width: 8.1em;
-  transform: translateX(-50%);
+  overflow: visible;
   stroke: #3a1c04;
   stroke-width: 5;
   stroke-linejoin: round;
 }
-.emblem__blade { fill: #b9c6e4; }
-.emblem__light { fill: #f2f7ff; stroke: none; }
-.emblem__gold { fill: #ffd25a; }
+.crest__blade { fill: #b9c6e4; }
+.crest__light { fill: #f2f7ff; stroke: none; }
+.crest__gold { fill: #ffd25a; }
+.crest__shade { fill: #d98f26; stroke: none; }
+/* 剣は柄の側から滑り込み、交わったところではね返る */
+.crest--sword { transform-origin: 50% 65%; animation: logoClash 0.7s calc(var(--t)) both; }
+.crest--left { --side: 1; }
+.crest--right { --side: -1; }
+@keyframes logoClash {
+  0% { opacity: 0; transform: translate(calc(var(--side) * 6em), 2.2em); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  15% { opacity: 1; }
+  40% { transform: translate(calc(var(--side) * -0.3em), -0.11em); animation-timing-function: ease-out; }
+  58% { transform: rotate(calc(var(--side) * 5deg)); animation-timing-function: ease-in-out; }
+  78% { transform: rotate(calc(var(--side) * -2.5deg)); }
+  100% { transform: none; }
+}
+.crest--crown { transform-origin: 50% 40%; animation: logoCrown 0.72s calc(var(--t) + 1.1s) both; }
+@keyframes logoCrown {
+  0% { opacity: 0; transform: translateY(-2.6em) rotate(-16deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  15% { opacity: 1; }
+  40% { transform: translateY(0.16em); animation-timing-function: ease-out; }
+  62% { transform: translateY(-0.34em) rotate(4deg); animation-timing-function: ease-in; }
+  82% { transform: translateY(0.05em); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
 
+/* 剣が交わった瞬間の光と火花。交わるのは、ロゴの上端から 2.1em のところ */
+.logo__flash {
+  z-index: -1;
+  left: calc(50% - 2.6em);
+  top: -0.5em;
+  width: 5.2em;
+  height: 5.2em;
+  background: radial-gradient(closest-side, #fff, rgba(255, 236, 170, 0.85) 30%, rgba(255, 170, 70, 0.3) 62%, transparent);
+  animation: logoFlash 0.5s calc(var(--t) + 0.22s) ease-out both;
+}
+@keyframes logoFlash {
+  0% { opacity: 0; transform: scale(0.2); }
+  18% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.logo__sparks { left: 50%; top: 2.1em; }
+.logo__sparks i {
+  position: absolute;
+  left: -0.05em;
+  top: -0.32em;
+  width: 0.1em;
+  height: 0.64em;
+  border-radius: 0.05em;
+  background: linear-gradient(#fff, #ffcf5a);
+  animation: logoSpark 0.5s calc(var(--t) + 0.25s) cubic-bezier(0.1, 0.7, 0.4, 1) both;
+}
+@keyframes logoSpark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateY(-0.3em) scaleY(0.4); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--far) * -1)) scaleY(0.7); }
+}
+
+.twinkle {
+  left: calc(50% + var(--x));
+  top: var(--y);
+  width: calc(0.62em * var(--size));
+  height: calc(0.62em * var(--size));
+  margin: calc(-0.31em * var(--size));
+  opacity: 0;
+  animation: twinkle 4.8s calc(var(--t) + 2.3s + var(--at) * 1.2s) infinite;
+}
+.twinkle svg { display: block; fill: #fff; filter: drop-shadow(0 0 3px #ffe9a0); }
+@keyframes twinkle {
+  0%, 16%, 100% { opacity: 0; transform: scale(0.2) rotate(-30deg); }
+  8% { opacity: 1; transform: scale(1) rotate(10deg); }
+}
+
+/* ---- 銘板のボタン（home.js の plateButton） ---- */
 .home__actions {
   margin-top: auto;
   display: grid;
   justify-items: center;
-  gap: 12px;
+  gap: 2px;
 }
-.btn--play {
-  min-width: min(280px, 66vw);
-  padding: 15px 30px 17px;
-  font-size: 24px;
-  letter-spacing: 0.16em;
-  text-indent: 0.16em;
-  border: 2px solid #ffe2a0;
-  border-radius: 16px;
-  box-shadow: 0 0 0 3px rgba(40, 14, 60, 0.75), 0 10px 26px rgba(20, 6, 40, 0.6);
+.plate {
+  position: relative;
+  /* 1em = 文字の大きさ。枠は幅に合わせて伸び縮みする */
+  width: var(--wide);
+  aspect-ratio: 320 / 98;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: #fff3d0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  -webkit-tap-highlight-color: transparent;
+  animation: plateIn 0.42s calc(var(--t) + var(--from)) cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
 }
-.home__help {
-  padding: 8px 22px;
-  background: rgba(28, 12, 44, 0.72);
-  border-color: rgba(255, 220, 160, 0.4);
+@keyframes plateIn { from { opacity: 0; transform: translateY(1.6em) scale(0.94); } }
+.plate svg { overflow: visible; }
+.plate__side, .plate__face, .plate__face > svg { position: absolute; left: 0; top: 0; width: 100%; }
+.plate__side {
+  top: 7%;
+  fill: #7a4312;
+  stroke: #2a1030;
+  stroke-width: 19;
+  stroke-linejoin: round;
 }
-.home__help[data-first="true"] { border-color: #ffe2a0; animation: helpGlow 1.8s ease-in-out infinite; }
-@keyframes helpGlow { 50% { box-shadow: 0 0 0 4px rgba(255, 226, 160, 0.28); } }
+.plate__face { height: 100%; transition: transform 0.09s ease-out; }
+.plate__edge { fill: none; stroke: #2a1030; stroke-width: 19; stroke-linejoin: round; }
+.plate__gold { fill: none; stroke-width: 13; stroke-linejoin: round; }
+.plate__gloss { fill: #fff; opacity: 0.2; }
+.plate__line { fill: none; stroke: #ffe7a6; stroke-width: 1.4; opacity: 0.75; }
+.plate__gemEdge { fill: #ffd25a; stroke: #2a1030; stroke-width: 3; stroke-linejoin: round; }
+.plate__gem { fill: var(--gem); }
+.plate__gemLight { fill: #fff; opacity: 0.55; }
+.plate__shine { fill: #fff; opacity: 0.42; animation: plateShine 6s calc(var(--t) + 2.5s) ease-in-out infinite both; }
+@keyframes plateShine {
+  from { transform: none; }
+  14%, to { transform: translateX(430px); }
+}
+.plate__label {
+  position: absolute;
+  inset: 0 0 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+}
+/* 押すと、表が厚みのぶん沈む */
+.plate:active .plate__face { transform: translateY(5.5%); transition-duration: 0.03s; }
+.plate:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 18px; }
+@media (hover: hover) {
+  .plate:hover .plate__face { transform: translateY(-2%); }
+  .plate:hover:active .plate__face { transform: translateY(5.5%); }
+  .plate:hover .plate__gloss { opacity: 0.32; }
+}
+
+.plate--play {
+  --wide: min(306px, 76vw);
+  --from: 0.95s;
+  --top: #7cc4ff;
+  --mid: #3f7cf0;
+  --low: #2a3fb4;
+  --gem: #ff4b62;
+  font-size: calc(var(--wide) * 0.13);
+}
+.overlay .plate--play .lettering { font-size: 1em; margin: 0; }
+/* 後ろでゆっくり明滅する光 */
+.plate--play::before {
+  content: "";
+  position: absolute;
+  inset: -22% -8%;
+  background: radial-gradient(closest-side, rgba(255, 226, 140, 0.75), rgba(255, 190, 90, 0.28) 60%, transparent);
+  animation: plateGlow 2.6s calc(var(--t) + 1.6s) ease-in-out infinite both;
+}
+@keyframes plateGlow {
+  0%, 100% { opacity: 0.25; transform: scale(0.96); }
+  50% { opacity: 0.9; transform: scale(1.04); }
+}
+
+.plate--sub {
+  --wide: min(176px, 44vw);
+  --from: 1.08s;
+  --top: #8a5cb8;
+  --mid: #5c3590;
+  --low: #3a1f68;
+  --gem: #58d6ff;
+  font-size: calc(var(--wide) * 0.088);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 #1d0c38, 0 0 4px #1d0c38;
+}
+.plate--sub .plate__shine { display: none; }
+.plate__icon { width: 1.35em; fill: #fff3d0; stroke: #3a1f68; stroke-width: 1.3; stroke-linecap: round; }
+/* 初挑戦のときは、読んでほしいので明滅させる */
+.plate--sub[data-first="true"] .plate__face { animation: helpGlow 1.8s calc(var(--t) + 2s) ease-in-out infinite; }
+@keyframes helpGlow { 50% { filter: brightness(1.35) drop-shadow(0 0 6px rgba(255, 226, 160, 0.8)); } }
+
+/* プレイを押した瞬間。ボタンが光って広がり、暗転へつなぐ */
+.overlay[data-leaving] .plate { pointer-events: none; }
+.overlay[data-leaving] .plate--play { animation: platePress 0.42s ease-out both; }
+@keyframes platePress {
+  0% { transform: scale(0.96); }
+  30% { transform: scale(1.09); filter: brightness(1.7); }
+  100% { transform: scale(1.04); filter: brightness(1.2); }
+}
 #hud[hidden] { display: none; }
 
 /* 集合絵は画面の高さに合わせて並ぶので、縦画面のロゴも高さに合わせて、頭にかからないようにする */
@@ -1658,18 +1868,18 @@ html, body {
   .home__logo { font-size: min(11.4vw, 5.25vh, 78px); }
 }
 @media (max-height: 720px) {
-  .home { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
-  .home__actions { gap: 8px; }
-  .btn--play { padding: 9px 30px 11px; font-size: 21px; }
-  .home__help { padding: 6px 20px; font-size: 13px; }
+  .home { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .plate--play { --wide: min(262px, 70vw); }
+  .plate--sub { --wide: 156px; }
 }
 @media (min-width: 641px) {
-  .home { padding-bottom: 24px; }
-  .home__actions { grid-auto-flow: column; align-items: center; gap: 14px; }
-  .btn--play { padding: 12px 30px 14px; }
+  .home { padding-bottom: 18px; }
+  .home__actions { grid-auto-flow: column; align-items: center; gap: 18px; }
 }
+/* 動きを減らす設定では、出そろった姿をそのまま見せる */
 @media (prefers-reduced-motion: reduce) {
-  .home__logo .lettering, .home__help { animation: none !important; }
+  .home *, .home *::before { animation: none !important; }
+  .logo__flash, .logo__sparks { display: none; }
 }
 
 /* ---------- 獲得ポイント（ゲームオーバー） ---------- */

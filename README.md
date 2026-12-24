@@ -378,6 +378,7 @@ src/
   audio/sound.js      BGMと効果音（WebAudio で合成。音源ファイルなし）
   input/placement.js  ドラッグ配置とコマ選択
   ui/hud.js           DOM の UI（ヘッダー・ログ・各種オーバーレイ）
+  ui/home.js          ホーム画面のロゴ（剣・文字・王冠が順に現れる）と、銘板のボタン
   ui/loading.js       起動時のローディング画面（進み具合・失敗時の表示）
   ui/verdict.js       ラウンドの勝敗の演出（縁取りの見出し・紙吹雪・倒れるキング）
 scripts/serve.js      依存なしの静的サーバ
