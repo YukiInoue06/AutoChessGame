@@ -8,7 +8,7 @@
  */
 
 import * as THREE from "three";
-import { characterOf } from "./characters.js";
+import { characterOf, closeUpOf } from "./characters.js";
 import { Motion } from "./motion.js";
 
 const FOV = 28;
@@ -42,6 +42,8 @@ export class Showcase {
     this.swiped = false;
 
     this.motion = null;
+    /** 表示中の、曲面の細かいモデル。盤と共有しないので、使い終わったら捨てる */
+    this.closeUp = null;
     this.yaw = FRONT;
     this.tilt = TILT.start;
     this.spin = 0;
@@ -104,7 +106,9 @@ export class Showcase {
     this._prepare();
     if (!this.renderer) return;
     this.canvas.setAttribute("aria-label", `${name}の3Dモデル`);
-    this._place(typeId, team);
+    const closeUp = closeUpOf(typeId, team);
+    this._place(closeUp);
+    this.closeUp = closeUp;
     this.motion.smile(1.5);
     this.fit = measure(this.motion.model);
     this.stand.scale.setScalar(Math.min(0.62, Math.max(0.42, this.fit.radius * 0.85)));
@@ -129,7 +133,7 @@ export class Showcase {
     this._prepare();
     if (!this.renderer || this.active) return null;
 
-    this._place(typeId, team);
+    this._place(characterOf(typeId, team));
     this.motion.model.rotation.y = FACE_YAW;
     const { x, y, side } = faceFrame(this.motion);
     const cam = this.faceCamera;
@@ -154,9 +158,9 @@ export class Showcase {
     this._clear();
   }
 
-  _place(typeId, team) {
+  _place(character) {
     this._clear();
-    this.motion = new Motion(characterOf(typeId, team));
+    this.motion = new Motion(character);
     this.motion.update(0, this.elapsed);
     this.scene.add(this.motion.model);
   }
@@ -166,6 +170,10 @@ export class Showcase {
     this.scene.remove(this.motion.model);
     this.motion.dispose();
     this.motion = null;
+    // 細かい版は使い回さないので、ここで片付ける
+    this.closeUp?.geometry.dispose();
+    this.closeUp?.outline.dispose();
+    this.closeUp = null;
   }
 
   // ------------------------------------------------------------------ 操作
