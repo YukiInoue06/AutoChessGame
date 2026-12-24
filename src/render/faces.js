@@ -53,7 +53,9 @@ export function skull(rx, ry, rz, { chin = 0.14 } = {}) {
       return rz * Math.sqrt(Math.max(0.02, 1 - u * u - (y / ry) ** 2));
     },
     normal: (x, y, z) => new THREE.Vector3(x / rx ** 2, y / ry ** 2, z / rz ** 2).normalize(),
-    geometry(seg = 22) {
+    /** 単位球の上の向きにあたる、表面の点 */
+    point: ([x, y, z]) => [x * rx * narrow(y * ry), y * ry, z * rz],
+    geometry(seg = 24) {
       const geo = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)).scale(rx, ry, rz);
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * narrow(p.getY(i)));
@@ -123,6 +125,12 @@ function stroke(on, points, [w0, w1, w2], layer, steps = 8) {
 
 /** 表情の部品は、影で濁らないように塗ったままの色で出し、輪郭線は付けない */
 const INK = { glow: 1, line: false };
+
+/** 閉じた兜の、のぞき穴。面に沿った角の丸い暗い帯。目はこの上（layer 0 より手前）に描く */
+export function drawSlit(s, on, { y = -0.005, w = 0.12, h = 0.034, color = 0x120e1a } = {}) {
+  const reach = (a) => 1 / (Math.abs(Math.cos(a) / w) ** 4 + Math.abs(Math.sin(a) / h) ** 4) ** 0.25;
+  s.add(blob(on, [0, y], reach, -1, { seg: 44, rings: 3 }), "head", color, centerFrom(s, "head"), INK);
+}
 
 // ---------------------------------------------------------------- 目
 
