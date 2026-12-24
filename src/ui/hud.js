@@ -1410,7 +1410,7 @@ export class Hud {
       const p = this._openOverlay(`
         ${lettering(win ? "VICTORY" : "DEFEAT", win ? "win" : "lose")}
         <h2>ラウンド ${round} ${win ? "突破" : "敗北"}</h2>
-        <p style="margin-top:2px">
+        <p style="margin-top:9px">
           ${
             win
               ? `<b>${enemyName}</b> を退けた。${mvp ? `MVP は <b style="color:#5ad2ff">${mvp.name}</b>（${mvp.damage} ダメージ）。` : ""}`
