@@ -12,6 +12,17 @@ const nextPaint = () =>
     setTimeout(resolve, 120);
   });
 
+/**
+ * 同梱の書体をすべて読み込む。
+ * ダメージ数値は canvas に描くので、描く前に届いていないと別の書体のまま残ってしまう。
+ * 読めなくても端末の書体で遊べるので、失敗や遅れで起動は止めない。
+ */
+export const loadFonts = () =>
+  Promise.race([
+    Promise.allSettled([...document.fonts].map((font) => font.load())),
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
+
 export class Loading {
   constructor(el) {
     this.el = el;

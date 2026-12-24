@@ -17,7 +17,7 @@ function textTexture(text, color, { bold = true, size = 44 } = {}) {
   cv.width = 256;
   cv.height = 128;
   const ctx = cv.getContext("2d");
-  ctx.font = `${bold ? "800 " : ""}${size}px "Hiragino Kaku Gothic ProN", system-ui, sans-serif`;
+  ctx.font = `${bold ? "800 " : ""}${size}px Cinzel, "Shippori Mincho B1", serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
