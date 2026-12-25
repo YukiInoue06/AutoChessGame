@@ -347,8 +347,9 @@ export class Hud {
       })
       .join("");
 
+    this._pop.style.setProperty("--hue", trait.color);
     this._pop.innerHTML = `
-      <div class="traitpop__head" style="--hue:${trait.color}">
+      <div class="traitpop__head">
         ${emblem(trait.icon, trait.color, "medal")}
         <span class="traitpop__name">${trait.name}</span>
         <span class="traitpop__kind">${trait.kind === "origin" ? "出自" : "職能"}</span>
