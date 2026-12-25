@@ -28,4 +28,4 @@
 
 Claude のアーティファクト「AUTO CHESS ARENA — 5v5 オートチェス」です。新しく作らず、同じページを更新します。
 
-`src/main.js` を esbuild で1つにまとめ（`three` と `three/addons` は `vendor/three/` を指す）、`src/styles.css` と `index.html` の中身と合わせて1枚の HTML にします。CSS が参照する `vendor/fonts/` の書体は、data URI で埋め込みます。更新する前に、できた HTML でも動作確認をします。
+`src/main.js` を esbuild で1つにまとめ（`three` と `three/addons` は `vendor/three/` を指す）、`src/styles.css` と `index.html` の中身と合わせて1枚の HTML にします。CSS が参照する `vendor/fonts/` の書体は、data URI で埋め込みます。BGM を作る Worker（`src/audio/composer.js`）は別にまとめ、`sound.js` の `new Worker(...)` を、文字列から作った blob URL を開く形に置き換えます（`type: "module"` は付けない。枠の中では開けないため）。更新する前に、できた HTML でも動作確認をします。
