@@ -6,21 +6,31 @@
  *   - 単一ファイルに固めても外部リクエストが発生しない
  *   - 音色をコードで調整できる
  *
- * 効果音は鳴らすたびに WebAudio で作る。
- * 曲は起動したあとに裏で1本の波形にしておき（score.js と composer.js）、ここでは再生だけをする。
+ * ボタンや購入などの効果音は、鳴らすたびに WebAudio で作る。
+ * 曲（score.js）と攻撃の音（strikes.js）は起動したあとに裏で波形にしておき（composer.js）、
+ * ここでは再生だけをする。
  *
  * ブラウザの自動再生規制があるので、AudioContext は
  * 最初のタップ（unlock）まで作らない。
  */
 
-import { SONGS } from "./score.js";
 import { RATE } from "./synth.js";
+import { WORKS } from "./works.js";
 
-/** 曲作りの Worker を開く。1枚の HTML にまとめるときは、中身を埋め込んだものに置き換わる */
+/** 音作りの Worker を開く。1枚の HTML にまとめるときは、中身を埋め込んだものに置き換わる */
 const openComposer = () => new Worker(new URL("./composer.js", import.meta.url), { type: "module" });
 
 /** 曲が消えるまでの秒数 */
 const FADE_OUT = 0.6;
+
+/** 戦闘の音を同時に鳴らす数の上限。混み合ったら、振る音 → 当たる音の順に省く */
+const VOICES = { swing: 7, hit: 11, cast: 14, skill: 18 };
+/** 同じ音を続けて鳴らすときに空ける秒数 */
+const SAME_GAP = 0.05;
+/** 戦闘の音の大きさ。曲と同じか、少し前に出るくらい */
+const STRIKE_GAIN = 0.45;
+/** 重なるほど1つずつを小さくして、大勢の戦いや早送りでも、うるさくならないようにする */
+const crowded = (voices, part) => 1 / Math.sqrt(1 + voices / (part === "skill" ? 6 : 2));
 
 const KEY = "autochess.sound";
 
@@ -58,10 +68,16 @@ export class Sound {
     this.mode = MODES.includes(storage.get(KEY, "")) ? storage.get(KEY, "") : SoundMode.ALL;
     /** いま鳴らしたい曲。unlock 前でも受け付けて、鳴らせるようになったら再生する */
     this.track = null;
-    /** できあがった曲。名前 → 波形 */
-    this._songs = null;
+    /** 裏で作った音。works.js の名前 → できたもの */
+    this._made = {};
+    /** もう作り始めたもの */
+    this._asked = new Set();
     /** いま鳴っている曲 */
     this._playing = null;
+    /** 鳴っている最中の、戦闘の音の数 */
+    this._voices = 0;
+    /** 戦闘の音を最後に鳴らした時刻と回数 */
+    this._last = new Map();
     this._noise = null;
   }
 
@@ -79,10 +95,9 @@ export class Sound {
   cycleMode() {
     this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
     storage.set(KEY, this.mode);
-    if (this.bgmOn) {
-      this.prepare();
-      this._startMusic();
-    } else this._stopMusic();
+    this.prepare();
+    if (this.bgmOn) this._startMusic();
+    else this._stopMusic();
     return this.mode;
   }
 
@@ -291,26 +306,65 @@ export class Sound {
     }
   }
 
-  // -------------------------------------------------------------------- BGM
+  /**
+   * 戦闘の音。ユニットごとに別の音が鳴る（strikes.js）。
+   * @param {string} typeId
+   * @param {"swing"|"hit"|"cast"|"skill"} part その音を持たないユニットなら、何も鳴らさない
+   * @param {number} pan 鳴る場所。-1（左）〜1（右）
+   */
+  strike(typeId, part, pan = 0) {
+    const key = `${typeId}.${part}`;
+    const waves = this._made.strikes?.[key];
+    if (!waves || !this.seOn || this.ctx?.state !== "running") return;
+    const now = this.ctx.currentTime;
+    const last = this._last.get(key) ?? { at: -1, turn: 0 };
+    if (this._voices >= VOICES[part] || now - last.at < SAME_GAP) return;
+    this._last.set(key, { at: now, turn: last.turn + 1 });
+
+    const i = last.turn % waves.length;
+    waves[i] = this._toBuffer(waves[i]);
+    const source = this.ctx.createBufferSource();
+    source.buffer = waves[i];
+    // 毎回まったく同じだと機械のように聞こえるので、高さを少し揺らす。音程のある音は大きく動かさない
+    source.playbackRate.value = 1 + (Math.random() - 0.5) * (waves.length > 1 ? 0.004 : part === "skill" ? 0.02 : 0.07);
+    const gain = this.ctx.createGain();
+    gain.gain.value = STRIKE_GAIN * (0.9 + Math.random() * 0.2) * crowded(this._voices, part);
+    source.connect(gain);
+    let out = gain;
+    if (this.ctx.createStereoPanner) {
+      out = this.ctx.createStereoPanner();
+      out.pan.value = Math.max(-1, Math.min(1, pan)) * 0.55;
+      gain.connect(out);
+    }
+    out.connect(this.sfxGain);
+    this._voices++;
+    source.onended = () => {
+      this._voices--;
+      out.disconnect();
+    };
+    source.start(now);
+  }
+
+  // ------------------------------------------------------------------ 音作り
 
   /**
-   * 曲を裏で作り始める。先に流す静かな曲から作る。
-   * 曲を鳴らさない設定なら何もせず、鳴らす設定に変えたときに改めて呼ぶ。
+   * 曲と攻撃の音を裏で作り始める。先に使うものから作る。
+   * 鳴らさない設定のものは作らず、設定を変えたときに改めて呼ぶ。
    */
   prepare() {
-    if (this._songs || !this.bgmOn) return;
-    this._songs = {};
-    const names = Object.keys(SONGS);
-    const keep = (name, song) => {
-      this._songs[name] = song;
+    const names = [this.bgmOn && "calm", this.seOn && "strikes", this.bgmOn && "battle"].filter((name) => name && !this._asked.has(name));
+    if (names.length === 0) return;
+    for (const name of names) this._asked.add(name);
+    const keep = (name, made) => {
+      this._made[name] = made;
       if (this.track === name) this._startMusic();
     };
-    const missing = () => names.filter((name) => !this._songs[name]);
+    const missing = () => names.filter((name) => !this._made[name]);
 
     try {
       const worker = openComposer();
       worker.onmessage = ({ data }) => {
-        keep(data.name, data.song);
+        keep(data.name, data.made);
         if (missing().length === 0) worker.terminate();
       };
       // Worker を動かせない環境では、画面の合間に少しずつ作る
@@ -326,7 +380,7 @@ export class Sound {
 
   async _composeHere(names, keep) {
     for (const name of names) {
-      const making = SONGS[name]();
+      const making = WORKS[name]();
       for (let result; !result?.done; ) {
         const until = performance.now() + 6;
         do result = making.next();
@@ -336,6 +390,8 @@ export class Sound {
       }
     }
   }
+
+  // -------------------------------------------------------------------- BGM
 
   /**
    * 曲を切り替える。null で停止。
@@ -350,7 +406,7 @@ export class Sound {
 
   /** いま流したい曲を鳴らす。曲がまだできていなければ、できたときに改めて呼ばれる */
   _startMusic() {
-    const song = this._songs?.[this.track];
+    const song = this._made[this.track];
     if (!song || !this.ctx || !this.bgmOn || this._playing) return;
     const out = this.ctx.createGain();
     out.connect(this.musicGain);
@@ -395,11 +451,18 @@ export class Sound {
   /** 波形を再生できる形に移す。移したら元の波形は手放す */
   _waveBuffer(wave) {
     if (!wave.buffer) {
-      wave.buffer = this.ctx.createBuffer(2, wave.l.length, RATE);
-      wave.buffer.copyToChannel(wave.l, 0);
-      wave.buffer.copyToChannel(wave.r, 1);
+      wave.buffer = this._toBuffer(wave.l, wave.r);
       wave.l = wave.r = null;
     }
     return wave.buffer;
+  }
+
+  /** @param {Float32Array|AudioBuffer} first すでに移してあれば、そのまま返す */
+  _toBuffer(first, ...rest) {
+    if (!(first instanceof Float32Array)) return first;
+    const channels = [first, ...rest];
+    const buffer = this.ctx.createBuffer(channels.length, first.length, RATE);
+    channels.forEach((wave, i) => buffer.copyToChannel(wave, i));
+    return buffer;
   }
 }

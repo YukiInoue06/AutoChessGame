@@ -434,6 +434,11 @@ function headPos(unit, extra = 0.25) {
   return worldOf(unit.tile, 1);
 }
 
+/** 戦闘の音を、盤の上の位置に合わせて鳴らす。delay は戦闘の時間での秒数（早送りに合わせて縮む） */
+function hear(unit, part, delay = 0, where = unit.tile) {
+  effects.after(delay, () => sound.strike(unit.typeId, part, worldOf(where).x / 4));
+}
+
 function handleEvent(type, p) {
   switch (type) {
     case "move": {
@@ -462,6 +467,8 @@ function handleEvent(type, p) {
       if (!v) break;
       const fromRight = v.strike(p.target.tile, 1 / engine.effectiveAttackSpeed(p.unit));
       const to = headPos(p.target, 0);
+      hear(p.unit, "swing");
+      hear(p.unit, "hit", v.def.shot ? 0.16 : 0.05, p.target.tile);
       if (v.def.shot) fx.shoot(effects, v, to);
       else fx.swing(effects, v, to, fromRight); // 軌跡は、当たる瞬間に出す
       break;
@@ -520,6 +527,7 @@ function handleEvent(type, p) {
     }
 
     case "skill": {
+      hear(p.unit, "cast");
       const v = viewOf(p.unit);
       if (v) {
         v.pulse(0xffe27a);
@@ -542,6 +550,7 @@ function handleEvent(type, p) {
     case "impact": {
       const v = viewOf(p.unit);
       if (v) fx.burst(effects, v, p.tile, p.delay);
+      hear(p.unit, "skill", p.delay, p.tile);
       break;
     }
 
@@ -585,6 +594,8 @@ function handleEvent(type, p) {
       if (!v) break;
       const to = headPos(p.target, 0);
       effects.after(p.delay, () => fx.shoot(effects, v, to, { duration: 0.1, mark: false })); // 印はダメージのほうで出す
+      hear(p.unit, "swing", p.delay);
+      hear(p.unit, "hit", p.delay + 0.1, p.target.tile);
       break;
     }
 
@@ -594,6 +605,7 @@ function handleEvent(type, p) {
       if (!v) break;
       v.faceTile(p.target.tile);
       fx.snipe(effects, v, headPos(p.target, 0), p.delay);
+      hear(p.unit, "skill", p.delay - 0.05);
       break;
     }
 
@@ -603,6 +615,7 @@ function handleEvent(type, p) {
       if (!v) break;
       v.faceTowards(new THREE.Vector3(p.dir.dc, 0, p.dir.dr));
       fx.breath(effects, v, p.dir, p.reach, p.delay);
+      hear(p.unit, "skill", p.delay * 0.5);
       break;
     }
 
@@ -611,6 +624,7 @@ function handleEvent(type, p) {
       const v = viewOf(p.unit);
       if (!v) break;
       fx.pierce(effects, v, p.target.tile, p.dir);
+      hear(p.unit, "skill");
       break;
     }
 
