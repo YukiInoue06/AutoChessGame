@@ -2061,9 +2061,12 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .home__actions {
   margin-top: auto;
   display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
   justify-items: center;
-  gap: 2px;
+  gap: 2px 8px;
 }
+.home__actions .plate--play { grid-column: 1 / -1; }
 .plate {
   position: relative;
   /* 1em = 文字の大きさ。枠は幅に合わせて伸び縮みする */
@@ -2161,7 +2164,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 
 /* プレイを押した瞬間。ボタンが光って広がり、暗転へつなぐ */
 .overlay[data-leaving] .plate { pointer-events: none; }
-.overlay[data-leaving] .plate--play { animation: platePress 0.42s ease-out both; }
+.overlay[data-leaving] .plate[data-pressed] { animation: platePress 0.42s ease-out both; }
 @keyframes platePress {
   0% { transform: scale(0.96); }
   30% { transform: scale(1.09); filter: brightness(1.7); }
@@ -2180,7 +2183,10 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 }
 @media (min-width: 641px) {
   .home { padding-bottom: 18px; }
-  .home__actions { grid-auto-flow: column; align-items: center; gap: 18px; }
+  /* 横に広い画面では、プレイを真ん中に置いて両脇に並べる */
+  .home__actions { grid-template-columns: auto auto auto; align-items: center; gap: 18px; }
+  .home__actions .plate--play { grid-area: 1 / 2; }
+  .home__actions [data-act="tutorial"] { grid-area: 1 / 1; }
 }
 /* 動きを減らす設定では、出そろった姿をそのまま見せる */
 @media (prefers-reduced-motion: reduce) {
@@ -2585,6 +2591,106 @@ kbd {
   .stat__level .gauge { width: 22px; }
   .openingtag .emblem + .emblem { margin-left: -8px; }
 }
+
+/* ---------- チュートリアルの案内役（ui/coach.js） ---------- */
+.coach {
+  position: fixed;
+  inset: 0;
+  z-index: 50; /* オーバーレイ(20)と詳細(42/46)より上。押すところ以外を覆う */
+  pointer-events: none;
+}
+.coach[data-on="false"] { display: none; }
+/* カードの中の特性やピンに当たると、雇うつもりが別の説明になる。案内中はどこを押してもカードに届くようにする */
+:root[data-coach] #shopSlots :is(.traitchip, .card__keep) { pointer-events: none; }
+/* コマの詳細は、幅によっては「置きたいマス」に重なる。場所を案内しているあいだは出さない */
+:root[data-coach="guiding"] .inspector { display: none; }
+/* 幕は2枚。暗くする幕は見てほしいところも空け、指を止める幕は押すところだけを空ける */
+.coach__veil,
+.coach__block { position: absolute; inset: 0; }
+.coach__veil { background: rgba(8, 4, 20, 0.62); transition: opacity 0.25s; }
+.coach__block { pointer-events: auto; }
+.coach[data-passive="true"] :is(.coach__veil, .coach__block) { display: none; }
+/* 見出しの演出が終わるまでは、操作だけを止めておく */
+.coach[data-waiting="true"] :is(.coach__veil, .coach__rings, .coach__panel) { opacity: 0; pointer-events: none; }
+
+.coach__ring {
+  position: absolute;
+  border: 3px solid #ffd05a;
+  border-radius: 13px;
+  box-shadow: 0 0 0 2px #1c0c24, inset 0 0 0 1.5px #1c0c24, 0 0 18px 4px rgba(255, 208, 90, 0.7);
+  animation: coachRing 1.1s ease-in-out infinite;
+}
+@keyframes coachRing { 50% { box-shadow: 0 0 0 2px #1c0c24, inset 0 0 0 1.5px #1c0c24, 0 0 26px 10px rgba(255, 208, 90, 0.35); border-color: #fff3c4; } }
+.coach__pointer {
+  position: absolute;
+  left: calc(50% - 12px);
+  width: 24px;
+  overflow: visible;
+  fill: #ffd05a;
+  stroke: #1c0c24;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  animation: coachPoint 0.9s ease-in-out infinite;
+}
+/* 吹き出しのある側から、押すところを指す */
+.coach__rings[data-from="above"] .coach__pointer { bottom: calc(100% + 1px); }
+.coach__rings[data-from="below"] .coach__pointer { top: calc(100% + 1px); scale: 1 -1; }
+@keyframes coachPoint { 50% { translate: 0 var(--hop, -4px); } }
+.coach__rings[data-from="below"] { --hop: 4px; }
+
+.coach__panel {
+  position: absolute;
+  width: min(420px, calc(100vw - 20px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 10px;
+  padding: 9px 12px 8px 10px;
+  border: 1px solid transparent;
+  border-image: var(--frame-slim-solid) 25% fill / 15px / 3px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6));
+  pointer-events: auto;
+  animation: coachIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes coachIn { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+.coach__face .unitface { width: 52px; }
+.coach__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.3;
+  color: #ffdf85;
+  text-shadow: var(--ink-edge);
+}
+.coach__text { margin: 2px 0 0; font-size: 13.5px; line-height: 1.55; text-wrap: pretty; }
+.coach__text b { color: #ffdf85; }
+.coach__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 24px;
+}
+.coach__next { padding: 5px 26px; }
+.coach__next[hidden] { display: none; }
+.coach__quit {
+  order: -1;
+  margin-right: auto;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .coach__ring, .coach__pointer, .coach__panel { animation: none; }
+}
+/* 完了画面は項目が3つなので、広い画面でも縦に並べる */
+.overlay .helplist--next { display: block; margin-top: 12px; }
 
 /* 選んだ作戦の一覧（押せないカードとして並べる） */
 .openings--taken { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }

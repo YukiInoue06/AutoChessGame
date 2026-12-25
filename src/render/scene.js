@@ -407,6 +407,29 @@ export async function createStage(canvas, report) {
   }
 
   /**
+   * マスの並びが画面のどこに映るか。ページの上に重ねる枠を合わせるのに使う。
+   * @param {number} height 上に立つコマの高さまで含めたいとき
+   */
+  function tilesRect(tiles, height = 0) {
+    const rect = canvas.getBoundingClientRect();
+    const xs = [];
+    const ys = [];
+    const p = new THREE.Vector3();
+    for (const tile of tiles) {
+      const at = worldOf(tile);
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        for (const y of [0, height]) {
+          p.set(at.x + (dx * TILE) / 2, y, at.z + (dz * TILE) / 2).project(camera);
+          xs.push(rect.left + ((p.x + 1) / 2) * rect.width);
+          ys.push(rect.top + ((1 - p.y) / 2) * rect.height);
+        }
+      }
+    }
+    const [x, y] = [Math.min(...xs), Math.min(...ys)].map(Math.round);
+    return { x, y, w: Math.round(Math.max(...xs)) - x, h: Math.round(Math.max(...ys)) - y };
+  }
+
+  /**
    * 画面比率が変わっても盤全体が収まるように、カメラの最短距離を計算して押し出す。
    * 縦長のスマホでは自動的に引きの画になる。
    */
@@ -507,6 +530,7 @@ export async function createStage(canvas, report) {
     pickUnit,
     pickUnitLoose,
     unitAtTile,
+    tilesRect,
     highlight,
     highlightGroups,
     highlightOne,

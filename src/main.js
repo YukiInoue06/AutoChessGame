@@ -14,8 +14,9 @@ import { createTitle } from "./render/title.js";
 import { BattleEngine, createUnit } from "./core/battle.js";
 import { Game, Phase } from "./core/game.js";
 import { DamageType, UNIT_TYPES } from "./core/units.js";
+import { FRAGILE, TUTORIAL } from "./core/tutorial.js";
 import { PlacementController, isDeployTile } from "./input/placement.js";
-import { covers, isBenchTile } from "./core/board.js";
+import { PLAYER_ROWS, covers, isBenchTile } from "./core/board.js";
 import { activeTraits } from "./core/traits.js";
 
 import { scoreRun } from "./core/points.js";
@@ -25,6 +26,7 @@ import { Hud } from "./ui/hud.js";
 import { Verdict } from "./ui/verdict.js";
 import { Loading, loadFonts } from "./ui/loading.js";
 import { installPlates } from "./ui/plates.js";
+import { startTutorial } from "./tutorial.js";
 
 const SPEEDS = [1, 1.5, 2, 3];
 
@@ -68,6 +70,8 @@ let slowMotion = false; // 決着の瞬間だけ、ゆっくり見せる
 const verdict = new Verdict();
 /** ランが終わった（ゲームオーバー）ことをホームのループへ伝える */
 let endRun = null;
+/** チュートリアルの案内役。ふだんのランでは null */
+let tutorial = null;
 
 // ------------------------------------------------------------------ UI 初期化
 
@@ -659,6 +663,14 @@ async function onBattleEnd(winner) {
   const income = game.grantIncome(win);
   hud.setStats(game);
 
+  if (game.lesson && round === game.lesson.rounds && win) {
+    game.finishLesson();
+    sound.sfx("levelup");
+    const next = await hud.showTutorialClear();
+    closeRun({ gained: 0, next });
+    return;
+  }
+
   if (outcome === "gameover") {
     // ラウンド数と最後の編成をポイントに換算して、ホームへ持ち帰る
     const earned = scoreRun({
@@ -669,14 +681,7 @@ async function onBattleEnd(winner) {
     const points = game.addPoints(earned.total);
     sound.sfx("gameover");
     await hud.showGameOver({ round: game.round, best: game.best, earned, points });
-
-    game.reset();
-    hud.setStats(game);
-    hud.setOpenings([]);
-    hud.setTraits([]);
-    hud.setActionBar({ visible: false });
-    busy = false;
-    endRun?.({ gained: earned.total });
+    closeRun({ gained: earned.total });
     return;
   }
 
@@ -696,6 +701,29 @@ async function onBattleEnd(winner) {
   if (res.action === "shop") await openShop();
 }
 
+/** ランを片付けて、ホームのループへ返す */
+function closeRun(result) {
+  tutorial?.stop();
+  tutorial = null;
+  phase = Phase.SELECT;
+  engine = null;
+  game.reset();
+  hud.setPhase(phase);
+  hud.setStats(game);
+  hud.setOpenings([]);
+  hud.setTraits([]);
+  hud.setActionBar({ visible: false });
+  busy = false;
+  endRun?.(result);
+}
+
+/** チュートリアルを途中でやめる。案内役が出ているのは画面が人の操作を待っている間だけなので、そのまま片付けられる */
+function quitTutorial() {
+  hud.closeOverlay();
+  placement.setActive(false);
+  closeRun({ gained: 0 });
+}
+
 function pickMvp() {
   const allies = engine.units.filter((u) => u.team === "player");
   if (!allies.length) return null;
@@ -703,6 +731,35 @@ function pickMvp() {
   if (top.damageDealt <= 0) return null;
   const stars = top.star > 1 ? "★".repeat(top.star) : "";
   return { name: `${top.def.name}${stars}`, damage: Math.round(top.damageDealt) };
+}
+
+/** チュートリアル。作戦は選ばず、決め打ちの品揃えと相手で2ラウンドだけ戦う */
+async function startLesson() {
+  game.reset(TUTORIAL);
+  hud.setStats(game);
+  hud.setOpenings([]);
+  phase = Phase.SELECT;
+  hud.setPhase(phase);
+  hud.setActionBar({ visible: false });
+  placement.setActive(false);
+
+  wave = game.buildEnemyWave();
+  setupPrep();
+  tutorial = startTutorial({
+    game,
+    hud,
+    stage,
+    placement,
+    viewOf: (typeId) => [...views.values()].find((v) => v.squadEntry?.typeId === typeId),
+    phase: () => phase,
+    busy: () => busy,
+    onQuit: quitTutorial,
+  });
+  await openShop({ first: true });
+  // 自動では後ろに並ぶ。下げる練習のために、最前列へ立たせておく
+  const weak = game.squad.find((u) => u.typeId === FRAGILE);
+  if (weak) weak.tile = { c: 2, r: PLAYER_ROWS.at(-1) };
+  await enterPrep();
 }
 
 /** 新しい挑戦のはじまり。まず兵舎でユニットを雇う */
@@ -764,6 +821,8 @@ function frame(now) {
     if (u) hud.showInspector(u);
   }
 
+  tutorial?.update();
+
   // 一度に見えるのは1つだけなので、描くのも1つだけ
   if (showcase.active) showcase.update(realDt);
   else if (title.active) title.update(realDt);
@@ -800,24 +859,32 @@ async function boot() {
 
   // ホーム → ラン → ゲームオーバー → ホーム、をずっと繰り返す
   let gained = null;
+  let next = "home";
   for (;;) {
     sound.music("calm");
-    title.show();
-    await hud.showHome({ best: game.best, points: game.points, gained });
-    title.hide();
-    gained = (await runOnce()).gained;
+    if (next === "home") {
+      title.show();
+      next = await hud.showHome({ best: game.best, points: game.points, learned: game.learned, gained });
+      title.hide();
+    }
+    ({ gained, next = "home" } = await runOnce(next));
     clearBoard(); // 前のランの盤を片付ける
   }
 }
 
-/** 1ラン走らせる。ゲームオーバーになったら解決する */
-function runOnce() {
+/**
+ * 1ラン走らせる。ゲームオーバーになるか、チュートリアルを終えたら解決する
+ * @param {"play"|"tutorial"} kind
+ * @returns {Promise<{gained:number, next?:"play"|"home"}>} next … 次に開くところ。省くとホーム
+ */
+function runOnce(kind) {
   return new Promise((resolve) => {
     endRun = (result) => {
       endRun = null;
       resolve(result ?? { gained: 0 });
     };
-    startNewRun();
+    if (kind === "tutorial") startLesson();
+    else startNewRun();
   });
 }
 

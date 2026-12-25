@@ -149,6 +149,8 @@ export class Game {
     this.best = Number(storage.get("autochess.best", 0));
     /** ランをまたいで貯まる。ホーム画面に出る */
     this.points = Number(storage.get("autochess.points", 0));
+    /** チュートリアルを終えたことがあるか */
+    this.learned = storage.get("autochess.learned", "") === "1";
   }
 
   /** ランの成果ぶんを足して保存する */
@@ -158,7 +160,15 @@ export class Game {
     return this.points;
   }
 
-  reset() {
+  /** チュートリアルを終えたことを覚えておく */
+  finishLesson() {
+    this.learned = true;
+    storage.set("autochess.learned", "1");
+  }
+
+  /** @param {object|null} lesson チュートリアルなら tutorial.js の TUTORIAL。品揃えと相手が決め打ちになる */
+  reset(lesson = null) {
+    this.lesson = lesson;
     /** このランで自己ベストを更新したか（ポイントのボーナス判定用） */
     this.newBest = false;
     this.round = 1;
@@ -212,6 +222,7 @@ export class Game {
 
   /** まだ取っていない区切りが来ているか */
   get needsOpening() {
+    if (this.lesson) return false;
     const due = OPENING_ROUNDS.filter((r) => r <= this.round).length;
     return this.openings.length < due;
   }
@@ -369,6 +380,13 @@ export class Game {
    * 予約している枠だけはそのまま残す。
    */
   rollShop() {
+    const fixed = this.lesson?.shops[this.round - 1];
+    if (fixed) {
+      this.shop = [...fixed];
+      this.locked = null;
+      return;
+    }
+
     const keepAt = this.locked;
     const keep = keepAt != null ? this.shop[keepAt] : null;
 
@@ -660,7 +678,10 @@ export class Game {
     let power;
     let name;
 
-    if (idx < ENEMY_SCRIPT.length) {
+    if (this.lesson) {
+      ({ comp, power, name } = this.lesson.waves[idx]);
+      power *= this.lesson.easier ** (START_LIFE - this.life);
+    } else if (idx < ENEMY_SCRIPT.length) {
       ({ comp, power, name } = ENEMY_SCRIPT[idx]);
       // 敵の人数はプレイヤーのレベルに合わせる（TFT の対戦相手と同じ考え方）
       comp = comp.slice(0, this.maxUnits);
@@ -717,7 +738,7 @@ export class Game {
     if (winner === "player") {
       this.streak += 1;
       this.round += 1;
-      if (this.round - 1 > this.best) {
+      if (!this.lesson && this.round - 1 > this.best) {
         this.best = this.round - 1;
         this.newBest = true;
         storage.set("autochess.best", String(this.best));
@@ -726,6 +747,7 @@ export class Game {
     }
     this.streak = 0;
     this.life -= 1;
+    if (this.lesson) this.life = Math.max(1, this.life); // チュートリアルは途中で終わらせない
     if (this.life <= 0) {
       this.phase = Phase.GAMEOVER;
       return "gameover";

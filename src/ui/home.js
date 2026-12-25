@@ -111,13 +111,18 @@ const BOOK = `<svg class="plate__icon" viewBox="0 0 24 20" aria-hidden="true">
   <path d="M12 4v14M4.5 6.2c1.7-.2 3.3 0 4.8.8M4.5 10c1.7-.2 3.3 0 4.8.8M19.5 6.2c-1.7-.2-3.3 0-4.8.8M19.5 10c-1.7-.2-3.3 0-4.8.8"/>
 </svg>`;
 
+/** チュートリアルの旗。教わる一歩目の印 */
+const FLAG = `<svg class="plate__icon" viewBox="0 0 24 20" aria-hidden="true">
+  <path d="M5 1.2h2.6V19H5z"/><path d="M7.6 2.4c4-1.8 7 1.6 12.4 0-1.4 2.8-1.4 5.4 0 8.2-5.4 1.6-8.4-1.8-12.4 0z"/>
+</svg>`;
+
 /**
- * @param {{best:number, points:number, gained:number|null, intro:"boot"|"back"|"none"}} state
+ * @param {{best:number, points:number, learned:boolean, gained:number|null, intro:"boot"|"back"|"none"}} state
  *   intro … ロゴの現れ方。boot はローディングが薄れるのを待つ。none は出そろった姿から
  */
-export function homeScreen({ best, points, gained, intro }) {
-  // 初挑戦のときだけ、遊びかたのボタンを目立たせる
-  const firstTime = best === 0 && points === 0;
+export function homeScreen({ best, points, learned, gained, intro }) {
+  // 初挑戦のときだけ、チュートリアルのボタンを目立たせる
+  const firstTime = best === 0 && points === 0 && !learned;
   return `
     <div class="home" data-intro="${intro}">
       <div class="home__bar">
@@ -134,7 +139,8 @@ export function homeScreen({ best, points, gained, intro }) {
       ${logo()}
       <div class="home__actions">
         ${plateButton("play", "play", lettering("プレイ", "play"))}
-        ${plateButton("help", "sub", `${BOOK}遊びかた`, `data-first="${firstTime}"`)}
+        ${plateButton("tutorial", "sub", `${FLAG}チュートリアル`, `data-first="${firstTime}"`)}
+        ${plateButton("help", "sub", `${BOOK}遊びかた`)}
       </div>
     </div>`;
 }

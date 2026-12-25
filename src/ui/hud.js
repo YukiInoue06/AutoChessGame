@@ -89,7 +89,7 @@ export class Hud {
 
     this.el.btnStart.addEventListener("click", () => onStart());
     this.el.btnSpeed.addEventListener("click", () => onSpeedToggle());
-    this.el.btnTraits.addEventListener("click", () => this._toggleTraits());
+    this.el.btnTraits.addEventListener("click", () => this.toggleTraits());
     this.el.btnHelp.addEventListener("click", () => onHelp());
     this.el.btnShop.addEventListener("click", () => onShop());
     this.el.btnBench.addEventListener("click", () => onBenchToggle());
@@ -188,7 +188,7 @@ export class Hud {
     this._sheet.dataset.side = foe ? "enemy" : "player";
     this._sheet.innerHTML = `
       <div class="unitsheet__head">
-        ${this._face(typeId, foe ? "enemy" : "player")}
+        ${this.face(typeId, foe ? "enemy" : "player")}
         <div class="unitsheet__id">
           <div class="unitsheet__name"${foe ? ' style="color:#ff6b6b"' : ""}>${t.name}${
             star > 1 ? ` <span class="unitsheet__stars">${"★".repeat(star)}</span>` : ""
@@ -243,7 +243,7 @@ export class Hud {
    * ユニットの顔アイコン。3Dモデルを撮ったもので、用意できない端末ではコマの絵柄を出す。
    * @param {"player"|"enemy"} team
    */
-  _face(typeId, team = "player") {
+  face(typeId, team = "player") {
     const t = UNIT_TYPES[typeId];
     const url = this.showcase?.face(typeId, team);
     return (
@@ -414,8 +414,7 @@ export class Hud {
   }
 
   /** 特性パネルの開け閉め。盤を広く見せたいので、既定では閉じておく */
-  _toggleTraits() {
-    const open = this.el.traits.hidden;
+  toggleTraits(open = this.el.traits.hidden) {
     this.el.traits.hidden = !open;
     this.el.btnTraits.setAttribute("aria-expanded", open);
     this.closeTraitInfo();
@@ -692,7 +691,7 @@ export class Hud {
     const face = `${unit.typeId}:${unit.team}`;
     if (this.el.inspFace.dataset.face !== face) {
       this.el.inspFace.dataset.face = face;
-      this.el.inspFace.innerHTML = this._face(unit.typeId, unit.team);
+      this.el.inspFace.innerHTML = this.face(unit.typeId, unit.team);
     }
     this.el.inspName.textContent = d.name;
     this.el.inspName.style.color = unit.team === "player" ? "#5ad2ff" : "#ff6b6b";
@@ -767,24 +766,28 @@ export class Hud {
    *
    * @param {{best:number, points:number, gained?:number|null}} state
    *   gained … 直前のランで得たポイント（戻ってきた直後だけ出す）
-   * @returns {Promise<void>} プレイを押したら解決する
+   * @returns {Promise<"play"|"tutorial">} どちらかを押したら解決する
    */
-  showHome({ best = 0, points = 0, gained = null } = {}) {
+  showHome({ best = 0, points = 0, learned = false, gained = null } = {}) {
     return new Promise((resolve) => {
       this.el.hud.hidden = true;
 
       const render = (intro) => {
-        const p = this._openOverlay(homeScreen({ best, points, gained, intro }), "home");
-        this._on(p.querySelector('[data-act="play"]'), "click", async () => {
-          if (this.el.overlay.dataset.leaving) return;
-          // いったん暗転させて、集合絵から盤へ切り替わる瞬間を隠す
-          this.el.overlay.dataset.leaving = "true";
-          await new Promise((done) => setTimeout(done, HOME_LEAVE));
-          delete this.el.overlay.dataset.leaving;
-          this.closeOverlay();
-          this.el.hud.hidden = false;
-          resolve();
-        });
+        const p = this._openOverlay(homeScreen({ best, points, learned, gained, intro }), "home");
+        for (const kind of ["play", "tutorial"]) {
+          const button = p.querySelector(`[data-act="${kind}"]`);
+          this._on(button, "click", async () => {
+            if (this.el.overlay.dataset.leaving) return;
+            // いったん暗転させて、集合絵から盤へ切り替わる瞬間を隠す
+            this.el.overlay.dataset.leaving = "true";
+            button.dataset.pressed = "true";
+            await new Promise((done) => setTimeout(done, HOME_LEAVE));
+            delete this.el.overlay.dataset.leaving;
+            this.closeOverlay();
+            this.el.hud.hidden = false;
+            resolve(kind);
+          });
+        }
         // 遊びかたは同じオーバーレイを使うので、閉じたらホームを描き直す
         this._on(p.querySelector('[data-act="help"]'), "click", () =>
           this.showHelp({ onClose: () => render("none") }),
@@ -844,7 +847,7 @@ export class Hud {
               .map(
                 (u) =>
                   `<span class="pickchip" style="--hue:${cssColorOf(u.typeId)}">` +
-                  `${this._face(u.typeId)}${UNIT_TYPES[u.typeId].name}` +
+                  `${this.face(u.typeId)}${UNIT_TYPES[u.typeId].name}` +
                   `${u.star > 1 ? `<b>★${u.star}</b>` : ""}</span>`,
               )
               .join("");
@@ -1384,7 +1387,7 @@ export class Hud {
     card.style.setProperty("--frame", `var(--frame-card-${rar.id})`);
     card.dataset.rarity = rar.id;
     card.innerHTML = `
-      <div class="card__face">${this._face(typeId, dark ? "enemy" : "player")}</div>
+      <div class="card__face">${this.face(typeId, dark ? "enemy" : "player")}</div>
       <div class="card__name">${t.name}${star > 1 ? ` <span style="color:#f5c451">${"★".repeat(star)}</span>` : ""}</div>
       <div class="card__rarity">${gem(rar)}<span>${rar.name}</span></div>
       <div class="card__role">${t.role}</div>
@@ -1460,6 +1463,31 @@ export class Hud {
   }
 
   /**
+   * チュートリアルを終えた画面。本番で増えることだけを、短く伝える。
+   * @returns {Promise<"play"|"home">} そのまま本番へ行くか、ホームへ戻るか
+   */
+  showTutorialClear() {
+    return new Promise((resolve) => {
+      const p = this._openOverlay(`
+        ${lettering("CLEAR!", "win")}
+        <h2>チュートリアル完了</h2>
+        <p class="helplead">これで基本はばっちりです。本番では、ここに次の3つが加わります。</p>
+        <ul class="helplist helplist--rules helplist--next">${BEYOND_LESSON.map(helpRule).join("")}</ul>
+        <div class="overlay__actions">
+          <button class="btn" data-act="home">ホームへ戻る</button>
+          <button class="btn btn--primary" data-act="play">本番を始める</button>
+        </div>
+      `);
+      for (const next of ["home", "play"]) {
+        this._on(p.querySelector(`[data-act="${next}"]`), "click", () => {
+          this.closeOverlay();
+          resolve(next);
+        });
+      }
+    });
+  }
+
+  /**
    * ゲームオーバー。獲得ポイントの内訳を出してからホームへ返す。
    *
    * @param {{round:number, best:number, earned?:object|null, points?:number}} p
@@ -1523,7 +1551,7 @@ const openingTitle = (o) => `
     <span class="opening__en">${o.en}</span>
   </span>`;
 
-/** 遊びかたの最初に出す6つの決まり */
+/** 遊びかたの最初に出す決まり */
 const HELP_RULES = [
   { icon: "stall", color: "#f0913a", name: "ショップ", text: "5枠の品揃えから雇う。リロールで引き直せる" },
   { icon: "levelUp", color: "#4a8cf0", name: "レベル", text: "盤に出せる人数＝レベル。上位レアリティも出やすくなる" },
@@ -1532,6 +1560,12 @@ const HELP_RULES = [
   { icon: "flag", color: "#d9a02c", name: "作戦", text: "最初と R6/R12/R18 で1つ選ぶ。効果は最後まで続き、積み重なる" },
   { icon: "swords", color: "#e0475a", name: "バトル", text: "自動で戦闘。負けるとライフが1減り、0でゲームオーバー" },
   { icon: "crown", color: "#ff7a5c", name: "ボス戦", text: `${BOSS_EVERY}ラウンドごとに、大きなボスが1体で現れる` },
+];
+/** 本番で加わること。チュートリアルを終えた画面に出す */
+const BEYOND_LESSON = [
+  HELP_RULES.find((r) => r.name === "作戦"),
+  { icon: "heart", color: "#d23c50", name: "ライフ", text: "負けるたびに1つ減り、0になるとゲームオーバー" },
+  HELP_RULES.find((r) => r.name === "ボス戦"),
 ];
 /** ボスの出る順と大きさ */
 const bossGuide = () =>
