@@ -171,8 +171,8 @@ export class Hud {
     const rows = [
       ["HP", s.maxHp],
       ["攻撃力", s.atk],
-      ["攻撃速度", `${s.attackSpeed.toFixed(2)} 回/秒`],
-      ["射程", `${s.range} マス`],
+      ["攻撃速度", `${s.attackSpeed.toFixed(2)}<small>回/秒</small>`],
+      ["射程", `${s.range}<small>マス</small>`],
       ["防御", s.armor],
       ["魔法防御", s.resist],
     ];
@@ -200,13 +200,11 @@ export class Hud {
       </div>
       <div class="unitsheet__traits">${traitChips(t.traits)}</div>
       <dl class="unitsheet__stats">
-        ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}
+        ${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}
       </dl>
-      <div class="unitsheet__skill">
-        <b>${t.skill.name}</b>
-        <p>${t.skill.text}</p>
-      </div>
-      <div class="unitsheet__move">移動: ${t.moveText}${
+      <h3 class="unitsheet__skill">${t.skill.name}</h3>
+      <p class="unitsheet__text">${t.skill.text}</p>
+      <div class="unitsheet__move"><b>移動</b>${t.moveText}${
         t.auraText ? `<br>${t.auraText}` : ""
       }</div>
       <div class="unitsheet__actions"></div>
@@ -708,12 +706,15 @@ export class Hud {
       dt.textContent = k;
       const dd = document.createElement("dd");
       dd.textContent = v;
-      this.el.inspStats.append(dt, dd);
+      // 折り返しても、名前と数が離れないように組にする
+      const pair = document.createElement("div");
+      pair.append(dt, dd);
+      this.el.inspStats.appendChild(pair);
     }
 
     this.el.inspSkillName.textContent = `${d.skill.name}（${unit.manaMax}マナ）`;
     this.el.inspSkillText.textContent = d.skill.text;
-    this.el.inspMove.textContent = `移動: ${d.moveText}${d.auraText ? " / " + d.auraText : ""}`;
+    this.el.inspMove.innerHTML = `<b>移動</b>${d.moveText}${d.auraText ? " / " + d.auraText : ""}`;
   }
 
   // ---------------------------------------------------------- オーバーレイ
@@ -1529,7 +1530,7 @@ function traitChips(ids = []) {
       const t = TRAITS[id];
       if (!t) return "";
       return `<span class="traitchip" data-trait="${t.id}" role="button" tabindex="0"
-        title="${t.name} — クリックで効果を表示" style="color:${t.color}">${t.name}</span>`;
+        title="${t.name} — クリックで効果を表示" style="--hue:${t.color}">${emblem(t.icon, t.color, "medal")}${t.name}</span>`;
     })
     .join("");
 }
