@@ -504,9 +504,6 @@ export class Hud {
       <ul class="traits__list traits__list--flat" id="enemyTraits" data-side="enemy"></ul>
       <h3>編成</h3>
       <div class="roster roster--enemy" id="enemyUnits" data-side="enemy"></div>
-      <p class="shop__hint">
-        盤の上の相手のコマを直接タップしても、同じ詳細が出ます。
-      </p>
       <div class="overlay__actions">
         <button class="btn btn--primary" data-act="close">閉じる</button>
       </div>
