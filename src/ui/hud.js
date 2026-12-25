@@ -1021,7 +1021,7 @@ export class Hud {
       <h3>ショップとレベル</h3>
       <ul class="helplist">
         <li>ショップの<b>5枠</b>はレベルに応じた確率で抽選されます。ラウンドごとに無料で更新</li>
-        <li>品揃えの上の割合は、いまのレベルでの出やすさです。${RARITY.slice(1).map((r) => `<span class="nowrap">${gem(r)} ${r.name}</span>`).join(" ")}</li>
+        <li>ショップの「提供割合」は、いまのレベルでの出やすさです。${RARITY.slice(1).map((r) => `<span class="nowrap">${gem(r)} ${r.name}</span>`).join(" ")}</li>
         <li><b>予約</b> — 枠の左上の ${pin(false)} を押すと、その枠だけリロールとラウンド跨ぎで残せます（1枠のみ）</li>
         <li><b>盤に出せる人数＝レベル</b>。${XP_BUY_COST}Gで${XP_BUY_AMOUNT}exp買えるほか、ラウンドごとに自動で入ります</li>
         <li>レベルが上がると<b>上位レアリティが出やすく</b>なります（${RARITY[RARITY_MAX].name}はレベル${LEGEND_LEVEL}から）</li>
@@ -1112,8 +1112,9 @@ export class Hud {
           </div>
         </div>
 
+        <h3 class="shop__oddsHead">提供割合</h3>
         <div class="shop__odds" id="shopOdds"></div>
-        <h3 id="shopSlotsHead">品揃え</h3>
+        <h3>品揃え</h3>
         <div class="roster roster--shop" id="shopSlots"></div>
 
         <h3>所持ユニット</h3>
@@ -1198,9 +1199,6 @@ export class Hud {
             );
           })
           .join("");
-        p.querySelector("#shopSlotsHead").textContent = this.isNarrow
-          ? "品揃え — タップで詳細"
-          : "品揃え — クリックで購入";
         p.querySelector("#shopSub").innerHTML =
           `R${game.round} ・ 盤に <b>${game.maxUnits}体</b>まで`;
         p.querySelector("#shopNote").textContent = game.isRosterFull
