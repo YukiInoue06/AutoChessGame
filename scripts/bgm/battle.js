@@ -3,16 +3,10 @@
  * 2小節の前奏のあと、低い弦が駆けるホルンの主題 → 全員の主題 → 弦が歌う長調の凱歌 → 金管のファンファーレ、の32小節をくり返す。
  */
 
-import { CHORDS } from "../../src/audio/notation.js";
-
-export const BPM = 148;
-export const INTRO_BARS = 2;
-export const BARS = 32;
-/** 戦闘のたびに頭を変える、始める小節（ホルンの主題 → ファンファーレ → 全員の主題） */
-export const CUES = [0, 24, 8];
+import { CHORDS } from "./notation.js";
 
 /** 楽器ごとの音量（dB） */
-export const MIX = {
+const MIX = {
   violins: 1,
   violas: -2,
   cellos: -1,
@@ -70,7 +64,7 @@ const FLUTTER = "-:6 G5:1 A5:1 B5:1 C6:1 D6:1 C6:1 B5:1 A5:1 G5:1 B5:1";
 const CLIMB_UP = "-:4 E5:1 F5:1 G#5:1 A5:1 B5:1 A5:1 G#5:1 F5:1 E5:1 G#5:1 B5:1 D6:1";
 
 /** 前奏2小節。「BATTLE!」の文字が出ている間に、金管が開戦を告げ、弦と木管が駆け上がる */
-export function* intro(p) {
+function* intro(p) {
   p.note("cymbals", 0, "C4", 1, 1);
   yield* p.line("trumpets", 0, "E4+G#4+B4:3> E4+G#4+B4:1 E4+G#4+B4:4> F4+A4+C5:4> G#4+B4+D5:4> | G#4+B4+E5:15>", 0.6, { to: 0.72 });
   yield* p.line("horns", 0, "E3+B3+E4:3> E3+B3+E4:1 E3+B3+E4:4> F3+C4+F4:4> G#3+D4+G#4:4> | E3+B3+G#4:15>", 0.6, { to: 0.72 });
@@ -87,7 +81,7 @@ export function* intro(p) {
   p.swell(16, 16, 0.9);
 }
 
-export function* body(p) {
+function* body(p) {
   // ---- 1〜8小節: 弦が低く駆け続ける上で、ホルンがそろって主題を吹き、チェロが重なる ----
   p.note("cymbals", 0, "C4", 1, 1);
   yield* p.line("horns", 0, CHARGE, 1, { to: 1, span: 0.92 });
@@ -200,3 +194,16 @@ export function* body(p) {
   for (const [bar, vel] of [[7, 0.8], [15, 0.7], [31, 0.8]]) p.swell(bar * 16 + 4, 12, vel);
   p.swell(22 * 16, 32, 0.9);
 }
+
+export const battle = {
+  bpm: 148,
+  bars: 32,
+  mix: MIX,
+  loudness: -14.5,
+  intro: { bars: 2, play: intro },
+  play: body,
+  // 前奏の響きが消えたあとで、シンバルが鳴るところ
+  seam: 4,
+  // 戦闘のたびに頭を変える（ホルンの主題 → ファンファーレ → 全員の主題）
+  cues: [0, 24, 8],
+};
