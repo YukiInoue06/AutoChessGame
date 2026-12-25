@@ -40,7 +40,6 @@ const TONES = {
   horn: { body: [[360, 1, 0.8], [750, 0.6, 0.5]], base: 0.2, tilt: [1.5, 0.75], cut: [800, 2900] },
   trumpet: { body: [[1250, 1.2, 0.7], [2400, 0.5, 0.5]], base: 0.4, tilt: [1.15, 0.45], cut: [1900, 6000] },
   trombone: { body: [[560, 1.1, 0.7], [1500, 0.5, 0.6]], base: 0.35, tilt: [1.2, 0.6], cut: [1100, 4000] },
-  tuba: { body: [[230, 1, 0.8], [500, 0.4, 0.5]], base: 0.3, tilt: [1.4, 0.95], cut: [600, 1500] },
   voice: { body: [[720, 1.5, 0.35], [1150, 0.9, 0.28], [2700, 0.45, 0.25]], base: 0.1, tilt: [0.9, 0.75], cut: [3000, 4500] },
 };
 
@@ -183,10 +182,6 @@ function bowed(tone, name, players, width, hz) {
     // 人数が多いほど、弾き始めも音程もばらけて、柔らかくひとかたまりに聞こえる
     [name]: (freq, dur, vel) =>
       play(tone, freq, dur, vel, { ...group, cents: 9, late: 0.03, vibrato: 11, ...sustain(0.085, 0.24), bright: (t) => 0.75 + 0.25 * ease(t / 0.25) }),
-    [`${name}Short`]: (freq, _dur, vel) =>
-      play(tone, freq, 0, vel, { ...group, players: players - 1, cents: 9, late: 0.012, ...strike(0.01, 0.085), bright: (t) => 0.55 + 0.6 * Math.exp(-t / 0.05), breath: [hz, 0.3, 0.02] }),
-    [`${name}Marc`]: (freq, dur, vel) =>
-      play(tone, freq, dur * 0.7, vel, { ...group, players: players - 1, cents: 8, late: 0.012, ...sustain(0.016, 0.14, 0.45), bright: (t) => 0.7 + 0.5 * Math.exp(-t / 0.08), breath: [hz, 0.3, 0.02] }),
     [`${name}Pizz`]: (freq, _dur, vel) =>
       play(tone, freq, 0, vel, { ...group, players: players - 1, cents: 6, late: 0.01, ...strike(0.003, 0.11 + 14 / freq), bright: (t) => 0.9 * Math.exp(-t / 0.045), breath: [900, 0.25, 0] }),
   };
@@ -230,7 +225,6 @@ export const ORCHESTRA = {
   horn: brass("horn", 1, 0, 0.055),
   trumpets: brass("trumpet", 3, 0.25, 0.026),
   trombone: brass("trombone", 2, 0.2, 0.034),
-  tuba: brass("tuba", 1, 0, 0.04),
 
   /** 合唱の「アー」 */
   choir: (freq, dur, vel) =>
@@ -261,7 +255,6 @@ export const ORCHESTRA = {
     return { l: close(buf), r: buf };
   },
 
-  snare: INSTRUMENTS.snare,
 
   /** 合わせシンバル。ざらついた音の中に、金属の響きがいくつも混じる */
   cymbals: (freq, _dur, vel) =>

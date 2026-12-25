@@ -25,6 +25,7 @@ const MIME = {
   ".jpg": "image/jpeg",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".mp3": "audio/mpeg",
 };
 
 const server = http.createServer((req, res) => {
