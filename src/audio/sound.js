@@ -1,14 +1,26 @@
 /**
  * 音まわり。
  *
- * 音源ファイルは持たず、WebAudio で**その場で合成**する。
+ * 音源ファイルは持たず、すべて**計算で合成**する。
  *   - 読み込み待ちがない（アセットが増えない）
  *   - 単一ファイルに固めても外部リクエストが発生しない
  *   - 音色をコードで調整できる
  *
+ * 効果音は鳴らすたびに WebAudio で作る。
+ * 曲は起動したあとに裏で1本の波形にしておき（score.js と composer.js）、ここでは再生だけをする。
+ *
  * ブラウザの自動再生規制があるので、AudioContext は
  * 最初のタップ（unlock）まで作らない。
  */
+
+import { SONGS } from "./score.js";
+import { RATE } from "./synth.js";
+
+/** 曲作りの Worker を開く。1枚の HTML にまとめるときは、中身を埋め込んだものに置き換わる */
+const openComposer = () => new Worker(new URL("./composer.js", import.meta.url), { type: "module" });
+
+/** 曲が消えるまでの秒数 */
+const FADE_OUT = 0.6;
 
 const KEY = "autochess.sound";
 
@@ -39,43 +51,6 @@ const hz = (semi) => 220 * 2 ** (semi / 12);
 // 音階の位置（A マイナー）。数字は A3 からの半音
 const A = 0, C = 3, D = 5, E = 7, F = 8, G = 10;
 
-/**
- * バトル用。16分音符 × 16 を1小節として、4小節（Am - Am - F - G）で回る。
- * kick/snare/hat は鳴らす位置、bass と arp は半音の位置（null は休符）。
- */
-const BATTLE = {
-  bpm: 132,
-  steps: 64,
-  kick: [0, 6, 8, 14, 16, 22, 24, 32, 38, 40, 46, 48, 54, 56, 62],
-  snare: [4, 12, 20, 28, 36, 44, 52, 60],
-  chords: [
-    [A, C, E], // Am
-    [A, C, E],
-    [F - 12, A, C], // F
-    [G - 12, D, G], // G
-  ],
-  /** 小節の中でベースを置く位置 */
-  bassAt: [0, 3, 6, 8, 11, 14],
-  /** 小節の中でアルペジオを置く位置 */
-  arpAt: [2, 4, 6, 10, 12, 14],
-};
-
-/** ホーム・準備フェーズ用。ゆっくりした和音と、たまに鳴る単音だけ */
-const CALM = {
-  bpm: 76,
-  steps: 32,
-  chords: [
-    [A - 12, C, E],
-    [F - 24, C, F],
-    [C - 12, E, G],
-    [G - 12, D, G],
-  ],
-  arpAt: [0, 5, 8, 13, 16, 21, 24, 29],
-};
-
-/** 曲の定義。書き出して聴き比べられるように公開しておく */
-export const TRACKS = { battle: BATTLE, calm: CALM };
-
 export class Sound {
   constructor() {
     /** @type {AudioContext|null} */
@@ -83,9 +58,10 @@ export class Sound {
     this.mode = MODES.includes(storage.get(KEY, "")) ? storage.get(KEY, "") : SoundMode.ALL;
     /** いま鳴らしたい曲。unlock 前でも受け付けて、鳴らせるようになったら再生する */
     this.track = null;
-    this._timer = 0;
-    this._step = 0;
-    this._nextTime = 0;
+    /** できあがった曲。名前 → 波形 */
+    this._songs = null;
+    /** いま鳴っている曲 */
+    this._playing = null;
     this._noise = null;
   }
 
@@ -103,8 +79,10 @@ export class Sound {
   cycleMode() {
     this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
     storage.set(KEY, this.mode);
-    if (this.bgmOn) this._startMusic();
-    else this._stopMusic();
+    if (this.bgmOn) {
+      this.prepare();
+      this._startMusic();
+    } else this._stopMusic();
     return this.mode;
   }
 
@@ -126,14 +104,14 @@ export class Sound {
       this.master.connect(comp).connect(this.ctx.destination);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.42;
+      this.musicGain.gain.value = 0.5;
       this.musicGain.connect(this.master);
 
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = 1.15;
       this.sfxGain.connect(this.master);
 
-      if (this.bgmOn && this.track) this._startMusic();
+      this._startMusic();
     }
     if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
   }
@@ -316,6 +294,50 @@ export class Sound {
   // -------------------------------------------------------------------- BGM
 
   /**
+   * 曲を裏で作り始める。先に流す静かな曲から作る。
+   * 曲を鳴らさない設定なら何もせず、鳴らす設定に変えたときに改めて呼ぶ。
+   */
+  prepare() {
+    if (this._songs || !this.bgmOn) return;
+    this._songs = {};
+    const names = Object.keys(SONGS);
+    const keep = (name, song) => {
+      this._songs[name] = song;
+      if (this.track === name) this._startMusic();
+    };
+    const missing = () => names.filter((name) => !this._songs[name]);
+
+    try {
+      const worker = openComposer();
+      worker.onmessage = ({ data }) => {
+        keep(data.name, data.song);
+        if (missing().length === 0) worker.terminate();
+      };
+      // Worker を動かせない環境では、画面の合間に少しずつ作る
+      worker.onerror = () => {
+        worker.terminate();
+        this._composeHere(missing(), keep);
+      };
+      for (const name of names) worker.postMessage(name);
+    } catch {
+      this._composeHere(names, keep);
+    }
+  }
+
+  async _composeHere(names, keep) {
+    for (const name of names) {
+      const making = SONGS[name]();
+      for (let result; !result?.done; ) {
+        const until = performance.now() + 6;
+        do result = making.next();
+        while (!result.done && performance.now() < until);
+        if (result.done) keep(name, result.value);
+        else await new Promise((next) => setTimeout(next, 10));
+      }
+    }
+  }
+
+  /**
    * 曲を切り替える。null で停止。
    * @param {"battle"|"calm"|null} track
    */
@@ -323,80 +345,61 @@ export class Sound {
     if (this.track === track) return;
     this.track = track;
     this._stopMusic();
-    if (track && this.bgmOn) this._startMusic();
+    this._startMusic();
   }
 
+  /** いま流したい曲を鳴らす。曲がまだできていなければ、できたときに改めて呼ばれる */
   _startMusic() {
-    if (!this.track || !this.ctx || this._timer) return;
-    this._step = 0;
-    this._nextTime = this.ctx.currentTime + 0.08;
-    // 先読みして少し先の音を予約していく（setInterval のゆらぎを吸収するため）
-    this._timer = setInterval(() => this._schedule(), 25);
+    const song = this._songs?.[this.track];
+    if (!song || !this.ctx || !this.bgmOn || this._playing) return;
+    const out = this.ctx.createGain();
+    out.connect(this.musicGain);
+    const sources = [];
+    const play = (wave, at, offset = 0) => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = this._waveBuffer(wave);
+      source.connect(out);
+      source.start(at, offset);
+      sources.push(source);
+      return source;
+    };
+
+    let at = this.ctx.currentTime + 0.05;
+    if (song.intro) {
+      play(song.intro, at);
+      at += song.intro.seconds;
+    } else {
+      out.gain.setValueAtTime(0, at);
+      out.gain.linearRampToValueAtTime(1, at + 1.2);
+    }
+    // 入る場所が決まっている曲は順番に、そうでない曲は前に止めたところから
+    const offset = song.cues ? song.cues[0] : (song.rest ?? 0);
+    song.cues?.push(song.cues.shift());
+    const body = play(song.body, at, offset);
+    body.loop = true;
+    this._playing = { song, out, sources, at, offset, length: body.buffer.duration };
   }
 
   _stopMusic() {
-    clearInterval(this._timer);
-    this._timer = 0;
+    if (!this._playing) return;
+    const { song, out, sources, at, offset, length } = this._playing;
+    this._playing = null;
+    const now = this.ctx.currentTime;
+    song.rest = (offset + Math.max(0, now - at)) % length;
+    out.gain.cancelScheduledValues(now);
+    out.gain.setTargetAtTime(0, now, FADE_OUT / 5);
+    for (const source of sources) source.stop(now + FADE_OUT);
+    sources.at(-1).onended = () => out.disconnect();
   }
 
-  _schedule() {
-    const def = TRACKS[this.track];
-    if (!def || !this.ctx) return this._stopMusic();
-    if (this.ctx.state !== "running") {
-      // タブが隠れている間などは進めない（復帰時に一気に鳴らないように）
-      this._nextTime = this.ctx.currentTime + 0.08;
-      return;
+  /** 波形を再生できる形に移す。移したら元の波形は手放す */
+  _waveBuffer(wave) {
+    if (!wave.buffer) {
+      wave.buffer = this.ctx.createBuffer(2, wave.l.length, RATE);
+      wave.buffer.copyToChannel(wave.l, 0);
+      wave.buffer.copyToChannel(wave.r, 1);
+      wave.l = wave.r = null;
     }
-    const stepDur = 60 / def.bpm / 4;
-    while (this._nextTime < this.ctx.currentTime + 0.12) {
-      this._playStep(def, this._step, this._nextTime);
-      this._step = (this._step + 1) % def.steps;
-      this._nextTime += stepDur;
-    }
-  }
-
-  _playStep(def, step, t) {
-    const out = this.musicGain;
-    const bar = Math.floor(step / 16) % def.chords.length;
-    const chord = def.chords[bar];
-    const inBar = step % 16;
-
-    if (def === BATTLE) {
-      if (def.kick.includes(step)) {
-        this._tone(t, 150, { type: "sine", dur: 0.16, gain: 0.9, to: 45, out, attack: 0.002 });
-      }
-      if (def.snare.includes(step)) {
-        this._hit(t, { dur: 0.12, gain: 0.32, freq: 1600, out });
-      }
-      // ハイハットは裏拍だけ。表を抜くと走って聴こえる
-      if (step % 2 === 1) {
-        this._hit(t, { dur: 0.03, gain: 0.1, freq: 7000, out });
-      }
-      if (def.bassAt.includes(inBar)) {
-        this._tone(t, hz(chord[0] - 24), {
-          type: "sawtooth",
-          dur: 0.16,
-          gain: 0.5,
-          out,
-          attack: 0.004,
-        });
-      }
-      if (def.arpAt.includes(inBar)) {
-        const n = chord[(Math.floor(inBar / 2) + bar) % chord.length];
-        this._tone(t, hz(n + 12), { type: "square", dur: 0.12, gain: 0.12, out });
-      }
-      return;
-    }
-
-    // CALM: 和音を小節頭で伸ばし、その上に単音を散らす
-    if (inBar === 0) {
-      for (const n of chord) {
-        this._tone(t, hz(n), { type: "sine", dur: 2.4, gain: 0.22, out, attack: 0.5 });
-      }
-    }
-    if (def.arpAt.includes(step)) {
-      const n = chord[(step / 4) % chord.length | 0];
-      this._tone(t, hz(n + 24), { type: "triangle", dur: 0.9, gain: 0.1, out, attack: 0.05 });
-    }
+    return wave.buffer;
   }
 }

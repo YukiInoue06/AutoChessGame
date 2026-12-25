@@ -853,6 +853,7 @@ async function boot() {
   await stage.warmUp(title).catch(failLoading);
   await fontsReady;
   loading.finish();
+  sound.prepare();
   // 顔アイコンは先回りして撮っておく。ロゴの登場が引っかからないように、終わってから始める
   setTimeout(() => prepareCharacters((typeId, team) => showcase.face(typeId, team)), 2600);
   requestAnimationFrame(frame);
