@@ -43,9 +43,17 @@ const crowded = (voices, part) => 1 / Math.sqrt(1 + voices / (VITAL.includes(par
 
 const KEY = "autochess.sound";
 
-/** 音の状態。all=BGM+SE / se=SEのみ / off=全部なし */
-export const SoundMode = { ALL: "all", SE: "se", OFF: "off" };
-const MODES = [SoundMode.ALL, SoundMode.SE, SoundMode.OFF];
+/** つまみがいっぱいのときの大きさ */
+const FULL = { bgm: 0.5, se: 1.15 };
+/** つまみの位置（0〜100）から大きさへ。耳には、半分の位置でだいたい半分に聞こえる */
+const loud = (value) => (value / 100) ** 2;
+
+/** 保存した音量を読む。"BGM,SE" の形。音のボタンで3段階に切り替えていたころの記録も引き継ぐ */
+function savedVolume() {
+  const saved = storage.get(KEY, "");
+  const [, bgm, se] = /^(\d+),(\d+)$/.exec({ se: "0,100", off: "0,0" }[saved] ?? saved) ?? [, 100, 100];
+  return { bgm: Math.min(100, +bgm), se: Math.min(100, +se) };
+}
 
 const storage = {
   get(key, fallback) {
@@ -74,7 +82,8 @@ export class Sound {
   constructor() {
     /** @type {AudioContext|null} */
     this.ctx = null;
-    this.mode = MODES.includes(storage.get(KEY, "")) ? storage.get(KEY, "") : SoundMode.ALL;
+    /** 音量（0〜100）。0 なら鳴らさない。変えるときは setVolume() */
+    this.volume = savedVolume();
     /** いま鳴らしたい曲。unlock 前でも受け付けて、鳴らせるようになったら再生する */
     this.track = null;
     /** 用意できた曲。名前 → 波形と、鳴らし方（recordings.js） */
@@ -92,14 +101,11 @@ export class Sound {
     this._noise = null;
   }
 
-  get muted() {
-    return this.mode === SoundMode.OFF;
-  }
   get bgmOn() {
-    return this.mode === SoundMode.ALL;
+    return this.volume.bgm > 0;
   }
   get seOn() {
-    return this.mode !== SoundMode.OFF;
+    return this.volume.se > 0;
   }
 
   /** 曲をすぐに鳴らせるか。まだ画面に触れていなければ鳴らせない。曲を切っているなら待つ必要もない */
@@ -107,14 +113,22 @@ export class Sound {
     return !this.bgmOn || this.ctx?.state === "running" || !(window.AudioContext ?? window.webkitAudioContext);
   }
 
-  /** BGM+SE → SEのみ → 消音 と切り替える */
-  cycleMode() {
-    this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
-    storage.set(KEY, this.mode);
+  /**
+   * 音量を変えて、保存する。鳴っている曲にもすぐ効く。
+   * @param {"bgm"|"se"} kind
+   * @param {number} value 0〜100
+   */
+  setVolume(kind, value) {
+    const wasOff = this.volume[kind] === 0;
+    this.volume[kind] = value;
+    storage.set(KEY, `${this.volume.bgm},${this.volume.se}`);
+    // 急に変えると雑音になるので、わずかに時間をかける
+    if (this.ctx) this._gains[kind].gain.setTargetAtTime(FULL[kind] * loud(value), this.ctx.currentTime, 0.02);
+    if (!wasOff || value === 0) return;
+    // 切っていたあいだに用意しなかったものを用意する。いま流したい曲が先
+    if (this.track && this.bgmOn) this._loadSong(this.track);
     this.prepare();
-    if (this.bgmOn) this._startMusic();
-    else this._stopMusic();
-    return this.mode;
+    this._startMusic();
   }
 
   /**
@@ -135,12 +149,12 @@ export class Sound {
       this.master.connect(comp).connect(this.ctx.destination);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.5;
       this.musicGain.connect(this.master);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = 1.15;
       this.sfxGain.connect(this.master);
+      this._gains = { bgm: this.musicGain, se: this.sfxGain };
+      for (const [kind, { gain }] of Object.entries(this._gains)) gain.value = FULL[kind] * loud(this.volume[kind]);
 
       this._startMusic();
     }
@@ -159,7 +173,7 @@ export class Sound {
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) return;
       if (document.hidden) this.ctx.suspend();
-      else if (!this.muted) this.ctx.resume().catch(() => {});
+      else this.ctx.resume().catch(() => {});
     });
   }
 

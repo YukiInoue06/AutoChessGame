@@ -47,6 +47,14 @@ const star = (x, y, r) =>
     const q = i % 2 ? r * 0.5 : r;
     return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`;
   }).join("L")}z`;
+/** 歯が8つの歯車。r は歯の先、root は歯の付け根までの長さ */
+const cog = (x, y, r, root) =>
+  `M${Array.from({ length: 8 }, (_, i) =>
+    [[-0.27, root], [-0.17, r], [0.17, r], [0.27, root]].map(([turn, far]) => {
+      const a = (i * Math.PI) / 4 + turn;
+      return `${(x + Math.sin(a) * far).toFixed(1)} ${(y - Math.cos(a) * far).toFixed(1)}`;
+    }),
+  ).flat().join("L")}z`;
 const inlay = (d) => `<path class="emblem__inlay" d="${d}"/>`;
 const mark = (d) => `<path class="emblem__mark" d="${d}"/>`;
 const sword = (turn) =>
@@ -162,8 +170,9 @@ const ART = {
   flame:
     face("M25 5.5c1.5 7.5 12.5 11.5 12.5 22.5a13.5 13.5 0 0 1-27 0c0-5.5 3-9 5.5-12.5 1 3.5 2.3 5 4.5 6C20.5 15.5 22 10 25 5.5z") +
     `<path fill="#ffeaa0" stroke="none" d="M24.5 23c1 4 5.5 5.5 5.5 10.3a6 6 0 0 1-12 0c0-4.3 4-6 6.5-10.3z"/>`,
-  soundAll: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12M35 12.5a16 16 0 0 1 0 23", 3),
-  soundSe: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12", 3),
+  gear: face(cog(24, 24, 19, 14)) + `<circle cx="24" cy="24" r="6" fill="${INK}" stroke="none"/>`,
+  soundLoud: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12M35 12.5a16 16 0 0 1 0 23", 3),
+  soundLow: SPEAKER + cord("M30 18a8.5 8.5 0 0 1 0 12", 3),
   soundOff: SPEAKER + cord("M31 19l10 10M41 19L31 29", 3),
   pin: fit(
     face("M22.3 29h3.4L24 41.5z") + face("M16.5 7.5h15v4.5l-2.7 1.8v7.7l6 5.5V31H13.2v-4l6-5.5v-7.7L16.5 12z"),

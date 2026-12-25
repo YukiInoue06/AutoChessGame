@@ -766,7 +766,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 /* 紋章とメダル（emblems.js） */
 .nowrap { white-space: nowrap; }
 .glyph { display: inline-block; width: 1.5em; height: 1.5em; margin: -0.3em 0; vertical-align: middle; }
-#btnSound .glyph { width: 20px; height: 20px; margin: -4px; }
+.btn--ghost > .glyph:only-child { width: 20px; height: 20px; margin: -4px; }
 .overlay li .emblem { display: inline-block; width: 20px; height: 20px; margin: -5px 1px; vertical-align: middle; }
 .emblem { display: block; flex: none; width: 42px; height: 42px; }
 .emblem__art { stroke-linejoin: round; paint-order: stroke; }
@@ -1893,9 +1893,13 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .home__bar {
   align-self: stretch;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 10px;
 }
+/* 歯車は左上の角。指で押しやすいように、見た目より少し広く受ける */
+.home__options { position: relative; padding-inline: 11px; }
+.home__options::after { content: ""; position: absolute; inset: -9px -5px; }
+.home__stat--points { margin-left: auto; }
 .home__stat {
   position: relative;
   display: flex;
@@ -1906,7 +1910,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   border: 1px solid rgba(255, 220, 160, 0.4);
   border-radius: 99px;
 }
-.home__statLabel { font-size: 11px; color: #e6cfd8; }
+.home__statLabel { font-size: 11px; white-space: nowrap; color: #e6cfd8; }
 .home__statValue {
   font-size: 19px;
   font-weight: 800;
@@ -1914,6 +1918,12 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   font-variant-numeric: tabular-nums;
 }
 .home__stat--points .home__statValue { color: var(--gold); }
+/* 自己ベスト3桁とポイント6桁でも、360px 幅で1行に収める */
+@media (max-width: 380px) {
+  .home__bar { gap: 7px; }
+  .home__stat { gap: 5px; padding-inline: 10px; }
+  .home__statValue { font-size: 17px; }
+}
 /* ランで得たぶんは、札の下に添える */
 .home__statGain {
   position: absolute;
@@ -1938,6 +1948,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .home[data-intro="boot"] { --t: 0.35s; }
 .home[data-intro="none"] { --t: -9s; }
 .home__logo {
+  pointer-events: none; /* 飾りの絵は枠が大きく、上の歯車にかぶさる */
   /* 1em = 1行目の文字の大きさ */
   font-size: min(11.4vw, 7.8vh, 78px);
   position: relative;
@@ -2339,6 +2350,42 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   flex-wrap: wrap;
 }
 .overlay__note { margin-right: auto; font-size: 12.5px; color: var(--muted); }
+
+/* ---------- オプション ---------- */
+.overlay[data-view="options"] .overlay__panel { width: min(440px, 94vw); }
+.volumes { display: grid; gap: 6px; margin-top: 16px; }
+.volume {
+  display: grid;
+  grid-template-columns: auto 2.6em 1fr 1.9em;
+  align-items: center;
+  gap: 10px;
+}
+.volume__mute { height: 40px; }
+.volume__name { font-family: var(--font-display); font-size: 17px; font-weight: 800; color: #fffbe8; }
+.volume__value { text-align: right; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #ffdf85; }
+/* 絵は経験値のバーと同じ。高さは指で押せるぶんを取る */
+.volume__slider {
+  position: relative;
+  height: 48px;
+  padding: 17px 12px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.volume__slider .gauge { --tall: 14px; }
+.volume__slider .gauge__fill { width: calc(var(--at) * 100%); transition: none; }
+.volume__slider input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.volume__knob {
+  position: absolute;
+  top: 50%;
+  left: calc(12px + (100% - 24px) * var(--at));
+  width: 32px;
+  height: 32px;
+  margin: -16px;
+  background: var(--knob) center / contain;
+}
+.volume__slider input:focus-visible ~ .volume__knob { outline: 2px solid #fff; border-radius: 50%; }
+.volume[data-off="true"] :is(.volume__slider, .volume__value) { filter: grayscale(1) brightness(0.75); }
 
 /* 遊びかた。特性の一覧と同じ金枠の中に、金の線で仕切って並べる */
 .helplist {
