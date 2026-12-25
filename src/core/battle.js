@@ -357,6 +357,7 @@ export class BattleEngine {
         source,
         amount,
         type,
+        skill: source !== null && source === this.casting,
         delay: opts.delay ?? 0,
       });
       this._gainMana(target, Math.min(MANA_ON_HIT_CAP, amount / 12));
@@ -474,8 +475,9 @@ export class BattleEngine {
       html: `${nameTag(u)} が <em>${skill.name}</em> を発動`,
     });
 
-    const handler = SKILLS[u.typeId];
-    if (handler) handler(this, u, target);
+    this.casting = u;
+    SKILLS[u.typeId]?.(this, u, target);
+    this.casting = null;
   }
 }
 
@@ -492,7 +494,7 @@ const SKILLS = {
   /** 大地割り: 体のまわり2マスをまとめて叩き、足を止める */
   bossGolem(engine, u) {
     const dmg = engine.effectiveAtk(u) * 1.5;
-    engine.onEvent("quake", { unit: u, delay: 0.12 });
+    engine.onEvent("impact", { unit: u, tile: u.tile, delay: 0.12 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team || chebyshev(o.tile, u.tile) > 2) continue;
       engine._applyDamage(o, dmg, DamageType.PHYSICAL, u, { delay: 0.14 });
@@ -504,7 +506,7 @@ const SKILLS = {
   pawn(engine, u) {
     u.atkMulPerm += 0.45;
     engine._heal(u, u.maxHp * 0.25);
-    engine.onEvent("buffPulse", { unit: u, color: 0xffd76a, text: "昇格!" });
+    engine.onEvent("bless", { unit: u, by: u.typeId });
   },
 
   /** 跳躍強襲: 最もHPの低い敵の隣に跳び、攻撃力200%の物理ダメージ */
@@ -540,7 +542,7 @@ const SKILLS = {
     }
     const dmg = engine.effectiveAtk(u) * 2.0;
     engine._applyDamage(victim, dmg, DamageType.PHYSICAL, u, { delay: 0.22 });
-    engine.onEvent("impact", { tile: victim.tile, color: 0xffe08a, radius: 1.1 });
+    engine.onEvent("impact", { unit: u, tile: victim.tile, delay: 0.22 });
     void fallbackTarget;
   },
 
@@ -563,7 +565,7 @@ const SKILLS = {
       }
     }
     const dmg = 260 * u.spellPower;
-    engine.onEvent("beamCross", { origin: u, center: target.tile, color: 0xffe9a8 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.2 });
     for (const o of hit) {
       engine._applyDamage(o, dmg, DamageType.MAGIC, u, { delay: 0.2 });
     }
@@ -573,7 +575,7 @@ const SKILLS = {
   rook(engine, u) {
     engine._addShield(u, 380 * u.spellPower, 8);
     u.buffs.push({ stat: "armor", value: 35, until: engine.time + 8 });
-    engine.onEvent("buffPulse", { unit: u, color: 0x7ec8ff, text: "城塞" });
+    engine.onEvent("bless", { unit: u, by: u.typeId });
 
     let taunted = 0;
     for (const o of engine.units) {
@@ -586,14 +588,14 @@ const SKILLS = {
       }
     }
     if (taunted) {
-      engine.onEvent("impact", { tile: u.tile, color: 0x7ec8ff, radius: 2.4 });
+      engine.onEvent("impact", { unit: u, tile: u.tile });
     }
   },
 
   /** 女王の号令: 対象中心 3x3 に魔法ダメージ */
   queen(engine, u, target) {
     const dmg = engine.effectiveAtk(u) * 2.3;
-    engine.onEvent("impact", { tile: target.tile, color: 0xc79bff, radius: 1.9 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.18 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (chebyshev(o.tile, target.tile) <= 1) {
@@ -604,12 +606,12 @@ const SKILLS = {
 
   /** 鼓舞: 味方全体を回復し攻撃力バフ */
   king(engine, u) {
-    engine.onEvent("impact", { tile: u.tile, color: 0xffd76a, radius: 3.0 });
+    engine.onEvent("impact", { unit: u, tile: u.tile });
     for (const o of engine.units) {
       if (!o.alive || o.team !== u.team) continue;
       engine._heal(o, 220 * u.spellPower);
       o.buffs.push({ stat: "atkMul", value: 0.25, until: engine.time + 8 });
-      engine.onEvent("buffPulse", { unit: o, color: 0x8affc0, text: "鼓舞" });
+      engine.onEvent("bless", { unit: o, by: u.typeId });
     }
   },
 
@@ -618,7 +620,7 @@ const SKILLS = {
   /** なぎ払い: 隣接する敵全員を薙ぐ */
   warrior(engine, u) {
     const dmg = engine.effectiveAtk(u) * 1.7;
-    engine.onEvent("impact", { tile: u.tile, color: 0xffc073, radius: 2.0 });
+    engine.onEvent("impact", { unit: u, tile: u.tile, delay: 0.12 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (chebyshev(o.tile, u.tile) <= 1) {
@@ -632,15 +634,15 @@ const SKILLS = {
     const shield = 320 * u.spellPower;
     engine._addShield(u, shield, 8);
     u.buffs.push({ stat: "armor", value: 40, until: engine.time + 8 });
-    engine.onEvent("buffPulse", { unit: u, color: 0xffe9a8, text: "誓い" });
+    engine.onEvent("bless", { unit: u, by: u.typeId });
     for (const o of engine.units) {
       if (!o.alive || o.team !== u.team || o === u) continue;
       if (chebyshev(o.tile, u.tile) <= 1) {
         engine._addShield(o, shield, 8);
-        engine.onEvent("buffPulse", { unit: o, color: 0xffe9a8 });
+        engine.onEvent("bless", { unit: o, by: u.typeId });
       }
     }
-    engine.onEvent("impact", { tile: u.tile, color: 0xffe9a8, radius: 2.2 });
+    engine.onEvent("impact", { unit: u, tile: u.tile });
   },
 
   /** 三連射: 同じ相手に3回 */
@@ -660,15 +662,15 @@ const SKILLS = {
     for (const o of targets) {
       engine._heal(o, 390 * u.spellPower);
       o.buffs.push({ stat: "armor", value: 20, until: engine.time + 6 });
-      engine.onEvent("buffPulse", { unit: o, color: 0x8affc0, text: "回復" });
+      engine.onEvent("bless", { unit: o, by: u.typeId });
     }
-    engine.onEvent("impact", { tile: u.tile, color: 0x8affc0, radius: 1.6 });
+    engine.onEvent("impact", { unit: u, tile: u.tile });
   },
 
   /** メテオ: 対象中心 5x5 */
   wizard(engine, u, target) {
     const dmg = 320 * u.spellPower;
-    engine.onEvent("impact", { tile: target.tile, color: 0xff8a5c, radius: 3.4 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.3 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (chebyshev(o.tile, target.tile) <= 2) {
@@ -682,8 +684,9 @@ const SKILLS = {
     engine._applyDamage(target, engine.effectiveAtk(u) * 2.4, DamageType.PHYSICAL, u, {
       delay: 0.1,
     });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.1 });
     u.buffs.push({ stat: "asMul", value: 0.7, until: engine.time + 4 });
-    engine.onEvent("buffPulse", { unit: u, color: 0xc0ffd0, text: "疾風" });
+    engine.onEvent("bless", { unit: u, by: u.typeId });
   },
 
   /** ジャンプ: 最も遠い敵の隣に落ちて周囲を巻き込む */
@@ -705,7 +708,7 @@ const SKILLS = {
 
     const main = engine.effectiveAtk(u) * 2.3;
     const splash = engine.effectiveAtk(u) * 1.1;
-    engine.onEvent("impact", { tile: victim.tile, color: 0x9ad8ff, radius: 2.2 });
+    engine.onEvent("impact", { unit: u, tile: victim.tile, delay: 0.34 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       const d = chebyshev(o.tile, victim.tile);
@@ -723,15 +726,15 @@ const SKILLS = {
       delay: 0.1,
     });
     engine._stun(target, 2.5);
-    engine.onEvent("impact", { tile: target.tile, color: 0xb08aff, radius: 1.2 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.1 });
   },
 
   /** 猛進: 攻撃力と攻撃速度を大幅強化 */
   berserker(engine, u) {
     u.buffs.push({ stat: "atkMul", value: 0.55, until: engine.time + 8 });
     u.buffs.push({ stat: "asMul", value: 0.35, until: engine.time + 8 });
-    engine.onEvent("buffPulse", { unit: u, color: 0xff7a6a, text: "猛進!" });
-    engine.onEvent("impact", { tile: u.tile, color: 0xff7a6a, radius: 1.8 });
+    engine.onEvent("bless", { unit: u, by: u.typeId });
+    engine.onEvent("impact", { unit: u, tile: u.tile });
   },
 
   /** ヘッドショット: 射程無視で瀕死の敵を撃つ */
@@ -741,7 +744,7 @@ const SKILLS = {
     const victim = enemies.reduce((a, b) =>
       b.hp / b.maxHp < a.hp / a.maxHp ? b : a,
     );
-    engine.onEvent("snipe", { unit: u, target: victim });
+    engine.onEvent("snipe", { unit: u, target: victim, delay: 0.26 });
     engine._applyDamage(victim, engine.effectiveAtk(u) * 3.6, DamageType.PHYSICAL, u, {
       delay: 0.26,
     });
@@ -755,37 +758,37 @@ const SKILLS = {
     if (mine.length >= 2) {
       for (const o of mine) {
         engine._heal(o, 300 * u.spellPower);
-        engine.onEvent("buffPulse", { unit: o, color: 0xb98aff, text: "修復" });
+        engine.onEvent("bless", { unit: o, by: u.typeId });
       }
       return;
     }
     const spot = engine.freeTileNear(u.tile, { maxRing: 2 });
     if (!spot) return;
     engine.summon(u, "golem", spot);
-    engine.onEvent("impact", { tile: spot, color: 0xb98aff, radius: 1.6 });
+    engine.onEvent("impact", { unit: u, tile: spot });
   },
 
   /** 戦いの歌: 味方全体の攻撃速度とマナ */
   bard(engine, u) {
-    engine.onEvent("impact", { tile: u.tile, color: 0x9ad8ff, radius: 3.2 });
+    engine.onEvent("impact", { unit: u, tile: u.tile });
     for (const o of engine.units) {
       if (!o.alive || o.team !== u.team) continue;
       o.buffs.push({ stat: "asMul", value: 0.4, until: engine.time + 8 });
       if (o !== u) engine._gainMana(o, 20); // 自分に還すと連射できてしまう
-      engine.onEvent("buffPulse", { unit: o, color: 0x9ad8ff, text: "♪" });
+      engine.onEvent("bless", { unit: o, by: u.typeId });
     }
   },
 
   /** 氷結: 範囲ダメージ＋攻撃速度低下 */
   icemage(engine, u, target) {
     const dmg = 220 * u.spellPower;
-    engine.onEvent("impact", { tile: target.tile, color: 0x8ee8ff, radius: 2.0 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.2 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (chebyshev(o.tile, target.tile) <= 1) {
         engine._applyDamage(o, dmg, DamageType.MAGIC, u, { delay: 0.2 });
         o.buffs.push({ stat: "asMul", value: -0.45, until: engine.time + 5 });
-        engine.onEvent("buffPulse", { unit: o, color: 0x8ee8ff, text: "凍結" });
+        engine.onEvent("bless", { unit: o, by: u.typeId });
       }
     }
   },
@@ -821,11 +824,11 @@ const SKILLS = {
     for (let i = 0; i < 2; i++) {
       engine._applyDamage(target, dmg, DamageType.PHYSICAL, u, { delay: 0.08 + i * 0.16 });
     }
-    engine.onEvent("impact", { tile: target.tile, color: 0xd6e0ea, radius: 1.1 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.08 });
     // ダメージは即座に入る（delay は表示のタイミングだけ）ので、その場で判定できる
     if (wasAlive && !target.alive) {
       u.attackSpeed *= 1.15;
-      engine.onEvent("buffPulse", { unit: u, color: 0xd6e0ea, text: "速さ+" });
+      engine.onEvent("bless", { unit: u, by: u.typeId });
     }
   },
 
@@ -839,7 +842,7 @@ const SKILLS = {
       { c: u.tile.c + dc + (dr ? 1 : 0), r: u.tile.r + dr + (dc ? 1 : 0) },
       { c: u.tile.c + dc - (dr ? 1 : 0), r: u.tile.r + dr - (dc ? 1 : 0) },
     ];
-    engine.onEvent("impact", { tile: target.tile, color: 0xc8945e, radius: 1.5 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.14 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (!spots.some((s) => covers(o.tile, s.c, s.r))) continue;
@@ -865,7 +868,7 @@ const SKILLS = {
 
     const main = engine.effectiveAtk(u) * 2.5;
     const splash = engine.effectiveAtk(u) * 1.0;
-    engine.onEvent("impact", { tile: victim.tile, color: 0xf0d68a, radius: 1.8 });
+    engine.onEvent("impact", { unit: u, tile: victim.tile, delay: 0.2 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       const d = chebyshev(o.tile, victim.tile);
@@ -879,7 +882,7 @@ const SKILLS = {
   /** 業火の礫: 対象と隣接する敵を焼く */
   imp(engine, u, target) {
     const dmg = 180 * u.spellPower;
-    engine.onEvent("impact", { tile: target.tile, color: 0xff7a4d, radius: 1.3 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.12 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
       if (chebyshev(o.tile, target.tile) > 1) continue;
@@ -892,18 +895,18 @@ const SKILLS = {
     const dealt = engine._applyDamage(target, 240 * u.spellPower, DamageType.MAGIC, u, {
       delay: 0.1,
     });
-    engine.onEvent("impact", { tile: target.tile, color: 0xd88ae8, radius: 1.2 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.1 });
     const ally = engine.lowestHp(u.team, 1)[0];
     if (ally && dealt > 0) {
       engine._heal(ally, dealt);
-      engine.onEvent("buffPulse", { unit: ally, color: 0xd88ae8, text: "吸収" });
+      engine.onEvent("bless", { unit: ally, by: u.typeId });
     }
   },
 
   /** 冥府の裁き: 3×3を薙ぎ、仕留めたぶんだけ自分が回復する */
   demonlord(engine, u, target) {
     const dmg = engine.effectiveAtk(u) * 2.1;
-    engine.onEvent("impact", { tile: target.tile, color: 0xff4d6d, radius: 2.0 });
+    engine.onEvent("impact", { unit: u, tile: target.tile, delay: 0.16 });
     const hit = engine.units.filter(
       (o) => o.alive && o.team !== u.team && chebyshev(o.tile, target.tile) <= 1,
     );

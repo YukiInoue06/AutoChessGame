@@ -1,31 +1,50 @@
 /**
- * 戦闘演出（弾・ダメージ数値・衝撃波・光の十字）をまとめて管理する。
- * すべて生成 → 寿命が来たら自動で破棄される。
+ * 戦闘の演出を出す道具。斬撃・衝撃波・飛び道具・立ち上がる氷や岩・ダメージ数値など。
+ * どの攻撃にどれを使うかは attackEffects.js に書く。
+ *
+ * 絵柄はキャラクターと揃えて、濃い紺の縁取りと、くっきり分かれた塗りだけで描く。
+ * 光を足す描き方は、白い床の上で見えなくなるので使わない。
+ * 消えるときも薄くはせず、細くなるか、しぼむか、内側から抜ける。
+ *
+ * すべて生成 → 寿命が来たら自動で片付く。
  */
 
 import * as THREE from "three";
 import { worldOf } from "./scene.js";
-import { plate, ball, cyl, cone, gem } from "./sculpt.js";
+import { Sculpt, plate, ball, rbox, cyl, cone, gem } from "./sculpt.js";
+import { toonMaterial, outlineMaterial } from "./toon.js";
+import { Stamps, INK, GOLD } from "./stamps.js";
+
+const TAU = Math.PI * 2;
+const between = (a, b) => a + Math.random() * (b - a);
+const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
+/** 少し行き過ぎてから落ち着く */
+const spring = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+
+// ---------------------------------------------------------------- 文字
 
 const textCache = new Map();
 
-/** ダメージ数値などの文字スプライト用テクスチャ */
-function textTexture(text, color, { bold = true, size = 44 } = {}) {
-  const cacheKey = `${text}|${color}|${size}`;
+/** ダメージ数値などの文字。画面の見出しと同じ、紺の縁と上が明るい塗り */
+function textTexture(text, color) {
+  const cacheKey = `${text}|${color}`;
   if (textCache.has(cacheKey)) return textCache.get(cacheKey);
 
   const cv = document.createElement("canvas");
   cv.width = 256;
   cv.height = 128;
   const ctx = cv.getContext("2d");
-  ctx.font = `${bold ? "800 " : ""}${size}px Cinzel, "Shippori Mincho B1", serif`;
+  ctx.font = '800 44px Cinzel, "Shippori Mincho B1", serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = "rgba(0,0,0,0.85)";
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = `#${INK.toString(16)}`;
   ctx.strokeText(text, 128, 64);
-  ctx.fillStyle = color;
+  const fill = ctx.createLinearGradient(0, 44, 0, 82);
+  fill.addColorStop(0, "#ffffff");
+  fill.addColorStop(0.45, color);
+  ctx.fillStyle = fill;
   ctx.fillText(text, 128, 64);
 
   const tex = new THREE.CanvasTexture(cv);
@@ -40,45 +59,7 @@ function textTexture(text, color, { bold = true, size = 44 } = {}) {
   return tex;
 }
 
-/** 中心が明るい丸のテクスチャ（弾・グロー用） */
-let glowTex = null;
-function glowTexture() {
-  if (glowTex) return glowTex;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 128;
-  const ctx = cv.getContext("2d");
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.25, "rgba(255,255,255,0.75)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  glowTex = new THREE.CanvasTexture(cv);
-  glowTex.colorSpace = THREE.SRGBColorSpace;
-  return glowTex;
-}
-
-/** 漫画風の、とげとげした当たりの印 */
-let sparkTex = null;
-function sparkTexture() {
-  if (sparkTex) return sparkTex;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 128;
-  const ctx = cv.getContext("2d");
-  for (const [outer, inner, color] of [[62, 24, "rgba(255,255,255,0.55)"], [48, 16, "#ffffff"]]) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const r = i % 2 ? inner : outer * (i % 4 ? 0.7 : 1);
-      const a = (i / 16) * Math.PI * 2;
-      ctx.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
-    }
-    ctx.fill();
-  }
-  sparkTex = new THREE.CanvasTexture(cv);
-  sparkTex.colorSpace = THREE.SRGBColorSpace;
-  return sparkTex;
-}
+// ---------------------------------------------------------------- 斬撃と衝撃波
 
 /** 使い回す形。破棄しない */
 const keep = (geo) => {
@@ -86,105 +67,265 @@ const keep = (geo) => {
   return geo;
 };
 
+/** 縁の紺 → 色 → 白 の帯。edge は縁からの距離、mid は帯の幅（どちらも盤の1マスが1） */
+const BANDS = `
+  uniform float t;
+  uniform vec3 tint;
+  uniform vec3 ink;
+  vec3 bands(float edge, float mid) {
+    float w = fwidth(edge) + 0.0005;
+    float line = min(0.026, mid * 0.3);
+    vec3 c = mix(ink, tint, smoothstep(line - w, line + w, edge));
+    return mix(c, mix(tint, vec3(1.0), 0.88), smoothstep(mid * 0.62 - w, mid * 0.62 + w, edge));
+  }`;
+
+const bandMaterial = (vertexShader, fragmentShader, uniforms) =>
+  new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 }, tint: { value: new THREE.Color() }, ink: { value: new THREE.Color(INK) }, ...uniforms },
+    vertexShader,
+    fragmentShader: `${BANDS}\n${fragmentShader}`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
 /**
- * 斬撃の軌跡になる三日月。XZ 平面で +Z を中心に開き、振り終わり（+X 側）ほど濃い。
- * 明るい盤の上でも見えるように、光の加算ではなく白い塗りで描く。
+ * 斬撃。三日月を、振る順に端から描いていき、追いかけるように端から消す。
+ * uv.x が振り始め 0 → 振り終わり 1、uv.y が外側 1 → 内側 0。
  */
-function crescent(spread, inner, outer) {
-  const n = 18;
+const bladeMaterial = (thick) => {
+  const mat = bandMaterial(
+    `varying vec2 vUv;
+     void main() {
+       vUv = uv;
+       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+     }`,
+    `uniform float thick;
+     varying vec2 vUv;
+     void main() {
+       float head = min(1.0, 0.45 + t * 2.4);
+       float tail = smoothstep(0.3, 1.0, t);
+       float s = (vUv.x - tail) / max(head - tail, 0.001);
+       if (s < 0.0 || s > 1.0) discard;
+       float wide = pow(s, 0.65) * sqrt(max(0.0, 1.0 - pow(s, 7.0))) * (1.0 - t * 0.35);
+       float d = 1.0 - vUv.y;
+       if (d > wide) discard;
+       gl_FragColor = vec4(bands(min(d, wide - d) * thick, wide * thick * 0.5), 1.0);
+       #include <colorspace_fragment>
+     }`,
+    { thick: { value: thick } },
+  );
+  mat.depthTest = false; // 相手の体に埋もれさせない
+  return mat;
+};
+
+/** 床を走る衝撃波。広がりながら細くなって消える。spikes を付けると、ふちがとがる */
+const waveMaterial = (radius, spikes) =>
+  bandMaterial(
+    `varying vec2 vAt;
+     void main() {
+       vAt = position.xy;
+       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+     }`,
+    `uniform float radius;
+     uniform float spikes;
+     varying vec2 vAt;
+     void main() {
+       float go = 1.0 - pow(1.0 - t, 3.0);
+       float a = atan(vAt.y, vAt.x);
+       float jag = abs(fract(a * 14.0 / 6.2831853) - 0.5) * 2.0;
+       float outer = mix(0.22, 1.0, go) * (1.0 - spikes * jag * (0.7 + 0.3 * sin(a * 5.0)));
+       // 大きな輪でも、帯は細いまま。床を覆わない
+       float wide = min(outer * 0.5, 0.3 / radius) * pow(1.0 - t, 0.7);
+       float d = outer - length(vAt);
+       if (d < 0.0 || d > wide) discard;
+       gl_FragColor = vec4(bands(min(d, wide - d) * radius, wide * radius * 0.5), 1.0);
+       #include <colorspace_fragment>
+     }`,
+    { radius: { value: radius }, spikes: { value: spikes } },
+  );
+
+/**
+ * 近接攻撃の軌跡。arcs は三日月の枚数ぶんの [傾き, 高さのずれ]、spread は開き。
+ * XZ 平面で +Z を中心に開く。
+ */
+const BLADES = {
+  cut: { spread: 2.7, inner: 0.36, outer: 0.76, arcs: [[-0.6, 0]] },
+  wide: { spread: 3.8, inner: 0.46, outer: 1.06, arcs: [[-0.12, 0]] },
+  crush: { spread: 2.4, inner: 0.34, outer: 0.84, arcs: [[-1.4, 0]] },
+  claw: { spread: 1.9, inner: 0.46, outer: 0.7, arcs: [[-0.75, 0.17], [-0.75, 0], [-0.75, -0.17]] },
+  spin: { spread: TAU * 0.98, inner: 0.5, outer: 1.0, arcs: [[0.08, 0]] },
+};
+const bladeGeo = new Map();
+
+function bladeOf(kind) {
+  if (bladeGeo.has(kind)) return bladeGeo.get(kind);
+  const { spread, inner, outer, arcs } = BLADES[kind];
+  const n = Math.round(10 + spread * 6);
   const pos = [];
-  const col = [];
+  const uv = [];
   const index = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const a = (t - 0.5) * spread;
-    const w = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.8) * (outer - inner);
-    const alpha = Math.min(1, t * 1.6) * (t > 0.92 ? (1 - t) * 12.5 : 1);
-    for (const r of [outer - w, outer]) {
-      pos.push(Math.sin(a) * r, 0, Math.cos(a) * r);
-      col.push(1, 1, 1, r === outer ? alpha : alpha * 0.4);
+  for (const [tilt, y] of arcs) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n - 0.5) * spread;
+      for (const [r, v] of [[inner, 0], [outer, 1]]) {
+        const x = Math.sin(a) * r;
+        pos.push(x * Math.cos(tilt), x * Math.sin(tilt) + y, Math.cos(a) * r);
+        uv.push(i / n, v);
+      }
+      if (i < n) {
+        const k = base + i * 2;
+        index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
     }
-    if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
-  const geo = new THREE.BufferGeometry();
+  const geo = keep(new THREE.BufferGeometry());
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(index);
-  return keep(geo);
+  bladeGeo.set(kind, geo);
+  return geo;
+}
+
+// ---------------------------------------------------------------- 立体
+
+const flat5 = (outer, inner) =>
+  Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? inner : outer;
+    return [Math.sin((i / 10) * TAU) * r, Math.cos((i / 10) * TAU) * r];
+  });
+
+/**
+ * 根元が原点の、角ばった柱。先だけがとがる。
+ * ただの円錐だと、縁をふくらませる向きが上下に逃げて、横の線が消えてしまう。
+ */
+function shard(wide, tall, sides) {
+  const side = [[wide, 0], [wide * 0.78, tall * 0.62], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geo = new THREE.LatheGeometry(side, sides).toNonIndexed();
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 上へ伸びる柱を n 本、輪に並べる */
+function spikes(s, { n, from, to, tall, wide, colors, sides, glow = 0 }) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + (i % 3) * 0.13;
+    const r = from + (to - from) * ((i * 0.618) % 1);
+    const h = tall * (0.65 + ((i * 0.38) % 1) * 0.6);
+    const lean = 0.06 + r * 0.1;
+    const w = wide * (0.75 + ((i * 0.27) % 1) * 0.5);
+    const at = [Math.sin(a) * r, 0, Math.cos(a) * r];
+    s.add(shard(w, h, sides), "root", colors[i % colors.length], at, { rot: [Math.cos(a) * lean, a, -Math.sin(a) * lean], glow });
+    s.add(cyl(w + 0.035, w + 0.035, 0.02, sides), "root", INK, at, { rot: [0, a, 0], line: false }); // 床との境目の縁
+  }
 }
 
 /**
- * 近接攻撃の軌跡。
- * arcs は三日月の枚数ぶんの [傾き, 高さのずれ]、spread は開き。
+ * 立体の形。+Z が進む向き（飛び道具）、または +Y が上（床から生えるもの）。
+ * キャラクターと同じ素材で塗るので、同じ縁取りと2段の陰影になる。
  */
-const TRAILS = {
-  cut: { spread: 2.5, inner: 0.42, outer: 0.72, arcs: [[-0.6, 0]] },
-  wide: { spread: 3.6, inner: 0.5, outer: 1.0, arcs: [[-0.12, 0]] },
-  crush: { spread: 2.3, inner: 0.4, outer: 0.78, arcs: [[-1.45, 0]] },
-  claw: { spread: 1.9, inner: 0.5, outer: 0.64, arcs: [[-0.75, 0.12], [-0.75, 0], [-0.75, -0.12]] },
-};
-const trailGeo = {};
+const SOLIDS = {
+  // ---- 飛び道具
+  arrow(s) {
+    s.add(cyl(0.014, 0.014, 0.46, 6).rotateX(Math.PI / 2), "root", 0xb9793f);
+    s.add(cone(0.048, 0.13, 4).rotateX(Math.PI / 2), "root", 0xe6eef8, [0, 0, 0.27]);
+    for (const a of [0, 1, 2]) s.add(plate([[0, 0], [0.065, -0.04], [0.065, -0.13], [0, -0.1]], 0.012, 0.003).rotateX(Math.PI / 2).rotateZ((a / 3) * TAU), "root", 0x4ade80, [0, 0, -0.12]);
+  },
+  bullet(s, c) {
+    s.add(ball(0.05, 0.05, 0.1), "root", c, [0, 0, 0], { glow: 0.8 });
+    s.add(cone(0.045, 0.3, 8).rotateX(-Math.PI / 2), "root", 0xffa040, [0, 0, -0.18], { glow: 0.9 });
+  },
+  fire(s, c) {
+    s.add(ball(0.13, 0.13, 0.14), "root", c, [0, 0, 0], { glow: 0.85 });
+    s.add(ball(0.08, 0.08, 0.07), "root", 0xffe36a, [0, 0.03, 0.08], { glow: 1, line: false });
+    for (const [x, y, r, h] of [[0, 0.03, 0.09, 0.34], [0.06, -0.03, 0.06, 0.25], [-0.06, -0.02, 0.06, 0.27]]) s.add(cone(r, h, 7).rotateX(-Math.PI / 2), "root", c, [x, y, -0.18], { glow: 0.85 });
+  },
+  ice(s, c) {
+    s.add(gem(1).scale(0.085, 0.085, 0.24), "root", c, [0, 0, 0], { glow: 0.35 });
+    for (const [x, y, z] of [[0.1, 0.04, -0.1], [-0.09, -0.05, -0.12], [0.0, 0.1, -0.14]]) s.add(gem(1).scale(0.04, 0.04, 0.12), "root", 0xe9fbff, [x, y, z], { glow: 0.3 });
+  },
+  holy(s, c) {
+    s.add(ball(0.1), "root", 0xfffbe8, [0, 0, 0], { glow: 0.9 });
+    for (let i = 0; i < 4; i++) s.add(gem(1).scale(0.045, 0.2, 0.045).translate(0, 0.14, 0).rotateZ((i / 4) * TAU), "root", c, [0, 0, 0], { glow: 0.6 });
+  },
+  star(s, c) {
+    s.add(plate(flat5(0.19, 0.085), 0.07, 0.016), "root", c, [0, 0, 0], { glow: 0.45 });
+    s.add(plate(flat5(0.09, 0.04), 0.1, 0.01), "root", 0xffe9f4, [0, 0, 0], { glow: 0.8, line: false });
+  },
+  heart(s, c) {
+    s.add(plate([[0, -0.16], [0.09, -0.07], [0.16, 0.02], [0.145, 0.12], [0.065, 0.145], [0, 0.085], [-0.065, 0.145], [-0.145, 0.12], [-0.16, 0.02], [-0.09, -0.07]], 0.09, 0.025), "root", c, [0, 0, 0], { glow: 0.45 });
+    s.add(ball(0.032, 0.026, 0.02), "root", 0xffffff, [-0.08, 0.075, 0.075], { glow: 1, line: false });
+  },
+  note(s, c) {
+    s.add(ball(0.085, 0.065, 0.055), "root", c, [-0.06, -0.12, 0], { rot: [0, 0, 0.35], glow: 0.45 });
+    s.add(rbox(0.034, 0.3, 0.034, 0.01), "root", c, [0.012, 0.02, 0], { glow: 0.45 });
+    s.add(plate([[0, 0.17], [0.14, 0.09], [0.15, -0.01], [0.1, 0.05], [0, 0.07]], 0.034, 0.008), "root", c, [0, 0, 0], { glow: 0.45 });
+  },
+  ghost(s, c) {
+    s.add(ball(0.12, 0.12, 0.12), "root", 0xf3e8ff, [0, 0, 0], { glow: 0.5 });
+    s.add(cone(0.105, 0.34, 9).rotateX(-Math.PI / 2), "root", c, [0, 0, -0.16], { glow: 0.5 });
+    for (const x of [0.045, -0.045]) s.add(ball(0.024, 0.036, 0.018), "root", INK, [x, 0.02, 0.112], { line: false });
+  },
+  wave(s, c) {
+    s.add(cone(0.11, 0.56, 4).rotateX(Math.PI / 2).scale(1, 0.5, 1), "root", c, [0, 0, 0.05], { glow: 0.5 });
+    s.add(cone(0.05, 0.4, 4).rotateX(Math.PI / 2).scale(1, 0.7, 1), "root", 0xfffdf0, [0, 0.022, 0.04], { glow: 0.9, line: false });
+    for (const k of [1, -1]) s.add(cone(0.05, 0.26, 4).rotateX(-Math.PI / 2), "root", GOLD, [k * 0.09, 0, -0.18], { rot: [0, k * 0.5, 0], glow: 0.3 });
+  },
 
-/** 飛んでいくものの形。+Z が進む向き */
-const SHOTS = {
-  arrow: () => [
-    [cyl(0.012, 0.012, 0.42, 5).rotateX(Math.PI / 2), 0xf5e6c8],
-    [cone(0.034, 0.09, 5).rotateX(Math.PI / 2).translate(0, 0, 0.24), 0xe6eef8],
-    [cone(0.032, 0.08, 4).rotateX(Math.PI / 2).translate(0, 0, -0.19), 0xff7a5a],
-  ],
-  bullet: (c) => [[ball(0.03, 0.03, 0.12), c]],
-  fire: (c) => [
-    [ball(0.1, 0.1, 0.14), c],
-    [ball(0.06, 0.06, 0.09).translate(0, 0, 0.04), 0xfff0a0],
-  ],
-  ice: (c) => [
-    [gem(1).scale(0.055, 0.055, 0.2), c],
-    [gem(1).scale(0.03, 0.03, 0.12).translate(0.07, 0.03, -0.08), 0xffffff],
-    [gem(1).scale(0.03, 0.03, 0.12).translate(-0.06, -0.04, -0.1), 0xffffff],
-  ],
-  holy: (c) => [
-    [ball(0.075), 0xffffff],
-    [cone(0.035, 0.3, 4), c],
-    [cone(0.035, 0.3, 4).rotateX(Math.PI), c],
-    [cone(0.035, 0.24, 4).rotateZ(Math.PI / 2), c],
-    [cone(0.035, 0.24, 4).rotateZ(-Math.PI / 2), c],
-  ],
-  star: (c) => [
-    [plate(Array.from({ length: 10 }, (_, i) => {
-      const r = i % 2 ? 0.065 : 0.15;
-      return [Math.sin((i / 10) * Math.PI * 2) * r, Math.cos((i / 10) * Math.PI * 2) * r];
-    }), 0.05, 0.012), c],
-  ],
-  heart: (c) => [
-    [plate([[0, -0.13], [0.13, 0.02], [0.115, 0.1], [0.05, 0.115], [0, 0.07], [-0.05, 0.115], [-0.115, 0.1], [-0.13, 0.02]], 0.07, 0.02), c],
-  ],
-  note: (c) => [
-    [ball(0.062, 0.048, 0.04).translate(-0.05, -0.09, 0), c],
-    [cyl(0.012, 0.012, 0.23, 5).translate(0.004, 0.02, 0), c],
-    [plate([[0, 0.14], [0.1, 0.08], [0.1, 0.02], [0, 0.07]], 0.025, 0.006), c],
-  ],
-  ghost: (c) => [
-    [ball(0.095, 0.095, 0.1), 0xf3e8ff],
-    [cone(0.08, 0.26, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.13), c],
-    [ball(0.016, 0.026, 0.012).translate(0.035, 0.02, 0.09), 0x4a2a6a],
-    [ball(0.016, 0.026, 0.012).translate(-0.035, 0.02, 0.09), 0x4a2a6a],
-  ],
-  wave: (c) => [
-    [cone(0.1, 0.5, 4).rotateX(Math.PI / 2).scale(1, 0.35, 1), c],
-    [cone(0.05, 0.36, 4).rotateX(Math.PI / 2).scale(1, 0.5, 1), 0xffffff],
-  ],
+  // ---- 落ちてくる・床から生えるもの
+  meteor(s) {
+    s.add(new THREE.IcosahedronGeometry(0.46, 1).toNonIndexed(), "root", 0x7a4434);
+    for (const [x, y, z, r] of [[0.26, -0.24, 0.2, 0.16], [-0.3, -0.16, 0.2, 0.14], [0.02, 0.1, 0.42, 0.13], [-0.08, -0.4, -0.12, 0.15], [0.38, 0.14, -0.04, 0.12], [-0.2, 0.3, -0.3, 0.13], [0.1, 0.2, -0.42, 0.14]]) s.add(ball(r, r, r), "root", 0xffa030, [x, y, z], { glow: 1, line: false });
+  },
+  ice3(s) {
+    spikes(s, { n: 6, from: 0.05, to: 0.42, tall: 1.35, wide: 0.19, sides: 6, colors: [0xa8ecff, 0x6fd0f5, 0xdff8ff], glow: 0.35 });
+    spikes(s, { n: 11, from: 0.75, to: 1.3, tall: 0.95, wide: 0.17, sides: 6, colors: [0x8fe0fb, 0xdff8ff, 0x6fd0f5], glow: 0.35 });
+  },
+  rock3(s) {
+    spikes(s, { n: 9, from: 0.45, to: 0.8, tall: 0.42, wide: 0.17, sides: 5, colors: [0xa58a6c, 0x7d6650, 0xc2a785] });
+  },
+  rockRing(s) {
+    spikes(s, { n: 16, from: 1.55, to: 1.95, tall: 0.75, wide: 0.24, sides: 5, colors: [0xa58a6c, 0x7d6650, 0xc2a785] });
+    spikes(s, { n: 20, from: 2.35, to: 2.8, tall: 0.5, wide: 0.19, sides: 5, colors: [0x7d6650, 0xc2a785, 0xa58a6c] });
+  },
+  hell3(s) {
+    spikes(s, { n: 5, from: 0.05, to: 0.35, tall: 1.15, wide: 0.17, sides: 4, colors: [0x5a1230, 0x3a1030], glow: 0.1 });
+    spikes(s, { n: 10, from: 0.8, to: 1.3, tall: 0.75, wide: 0.15, sides: 4, colors: [0x8c1a3c, 0x3a1030, 0x5a1230], glow: 0.1 });
+  },
 };
-const SPINNING = new Set(["star", "ice", "holy"]);
-const shotGeo = new Map();
+const solidCache = new Map();
+/** 飛び道具のうち、進みながら回るもの */
+const SPINNING = new Set(["star", "ice", "holy", "note"]);
+
+function solidOf(kind, color) {
+  const id = `${kind}:${color}`;
+  if (!solidCache.has(id)) {
+    const s = new Sculpt({ root: { parent: null, at: [0, 0, 0] } }, (c) => new THREE.Color(c));
+    SOLIDS[kind](s, color);
+    solidCache.set(id, s.build());
+  }
+  return solidCache.get(id);
+}
+
+// ---------------------------------------------------------------- 本体
 
 export class Effects {
-  constructor(layer) {
+  /**
+   * @param {THREE.Group} layer
+   * @param {THREE.Camera} camera 線の傾きを、画面での見え方に合わせるために使う
+   */
+  constructor(layer, camera) {
     this.layer = layer;
+    this.camera = camera;
     this.items = [];
     this.timers = [];
-
-    this.ringGeo = keep(new THREE.RingGeometry(0.42, 0.5, 48));
-    this.puffGeo = keep(new THREE.SphereGeometry(1, 10, 8));
+    this.stamps = new Stamps();
+    layer.add(this.stamps.mesh);
+    this.paint = toonMaterial();
+    this.outline = outlineMaterial(0.0034); // 判子の縁に合わせて、体の線より太くする
+    this.waveGeo = keep(new THREE.PlaneGeometry(2, 2));
   }
 
   /** dt 秒後にコールバックを実行（ゲーム速度に追従させたいのでここで管理する） */
@@ -196,167 +337,180 @@ export class Effects {
     this.timers.push({ t: delay, fn });
   }
 
-  // ---------------------------------------------------------------- 生成
+  // ---------------------------------------------------------------- 判子
+
+  /** 絵を1つ出す。中身は stamps.js の add */
+  stamp(art, at, opts) {
+    return this.stamps.add(art, at, opts);
+  }
 
   /**
-   * 遠距離攻撃・魔法の弾。
-   * @param {string} shape SHOTS の名前
+   * 絵を四方へ散らす。
+   * @param {string|string[]} art
+   * @param {THREE.Vector3} at
+   * @param {object} o
+   * @param {number} o.n 個数
+   * @param {number|number[]} o.tint
+   * @param {number} [o.speed] 外への速さ
+   * @param {number} [o.up] 上への速さ
+   * @param {number} [o.from] 中心からどれだけ離れて出るか
    */
-  projectile(from, to, color, { duration = 0.18, shape = "fire", onArrive } = {}) {
-    const shot = new THREE.Group();
-    const id = `${shape}:${color}`;
-    if (!shotGeo.has(id)) shotGeo.set(id, SHOTS[shape](color).map(([geo, c]) => [keep(geo), c]));
-    const spin = new THREE.Group();
-    for (const [geo, c] of shotGeo.get(id)) {
-      spin.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, toneMapped: false })));
+  spray(art, at, { n, tint, size = 0.3, speed = 1.4, up = 1.2, from = 0, gravity = 0, drag = 2, life = 0.5, spin = 0, tilt = null, ...rest }) {
+    const arts = [art].flat();
+    const tints = [tint].flat();
+    const start = Math.random() * TAU;
+    const p = new THREE.Vector3();
+    const vel = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const a = start + ((i + Math.random() * 0.6) / n) * TAU;
+      p.set(at.x + Math.cos(a) * from, at.y, at.z + Math.sin(a) * from);
+      const v = speed * between(0.6, 1.15);
+      vel.set(Math.cos(a) * v, up * between(0.6, 1.2), Math.sin(a) * v);
+      this.stamps.add(oneOf(arts), p, {
+        tint: tints[i % tints.length], size: size * between(0.75, 1.2), life: life * between(0.75, 1.15), vel, gravity, drag,
+        rot: tilt ?? between(-0.5, 0.5), spin: spin * (Math.random() < 0.5 ? -1 : 1) * between(0.6, 1.2), ...rest,
+      });
     }
-    shot.add(spin);
-
-    if (shape !== "arrow") {
-      const glow = this._glow(color, 0.62);
-      shot.add(glow);
-    }
-    shot.position.copy(from);
-    shot.lookAt(to);
-    this.layer.add(shot);
-
-    // 矢や弾はまっすぐ、魔法は山なりに飛ぶ
-    const flat = shape === "bullet" || shape === "wave";
-    this.items.push({
-      obj: shot,
-      t: 0,
-      life: duration,
-      kind: "projectile",
-      from: from.clone(),
-      to: to.clone(),
-      arc: flat ? 0 : Math.max(0.12, from.distanceTo(to) * 0.1),
-      spin: SPINNING.has(shape) ? spin : null,
-      tail: shape === "arrow" ? 0xfff2d0 : color,
-      tailIn: 0,
-      onArrive,
-    });
   }
 
-  _glow(color, size) {
-    const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTexture(),
-        color,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    glow.scale.setScalar(size);
-    return glow;
+  /** 当たったところから、画面の上で四方へ飛ぶ線 */
+  streaks(at, { n = 6, tint, size = 0.4, from = 0.18, to = 0.5, life = 0.22 }) {
+    const start = Math.random() * TAU;
+    for (let i = 0; i < n; i++) {
+      const a = start + ((i + Math.random() * 0.5) / n) * TAU;
+      const s = size * between(0.7, 1.2);
+      this.stamps.add("line", at, { tint, size: s, tall: s * 0.3, life, rot: a, fly: [a, from, to * between(0.8, 1.15)], curve: "shrink" });
+    }
   }
+
+  /**
+   * 2点を結ぶ線が、画面ではどこに、どんな傾きと長さで見えるか。
+   * 奥のものほど小さく見えるぶんも入れて、判子1枚で両端がぴったり合うようにする。
+   */
+  _seen(from, to) {
+    const a = from.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    const b = to.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    const depth = (a.z + b.z) / 2;
+    a.multiplyScalar(depth / a.z);
+    b.multiplyScalar(depth / b.z);
+    const at = a.clone().add(b).multiplyScalar(0.5).applyMatrix4(this.camera.matrixWorld);
+    return { at, size: a.distanceTo(b), rot: Math.atan2(b.y - a.y, b.x - a.x) };
+  }
+
+  /** 2点を結ぶ光の線 */
+  streak(from, to, { tint, width = 0.3, life = 0.22, over = 0 }) {
+    const { at, size, rot } = this._seen(from, to);
+    this.stamps.add("line", at, { tint, size: size + over, tall: width, life, rot, curve: "shrink", growX: () => 1 });
+  }
+
+  // ---------------------------------------------------------------- 斬撃・衝撃波
 
   /**
    * 近接攻撃の軌跡。
    * @param {THREE.Vector3} pos 攻撃する側の胸元
    * @param {number} yaw 向き（+Z 基準）
-   * @param {string} kind "cut" | "wide" | "crush" | "claw" | "stab"
-   * @param {boolean} fromRight 右から振ったか
+   * @param {keyof typeof BLADES} kind
+   * @param {{fromRight?: boolean, size?: number, life?: number}} opts fromRight は右から振ったか
    */
-  slash(pos, yaw, kind, color, { fromRight = true, size = 1 } = {}) {
+  blade(pos, yaw, kind, color, { fromRight = true, size = 1, life = 0.26 } = {}) {
+    const { inner, outer } = BLADES[kind];
+    const mat = bladeMaterial((outer - inner) * size);
+    mat.uniforms.tint.value.set(color);
+    const mesh = new THREE.Mesh(bladeOf(kind), mat);
+    mesh.position.copy(pos);
+    mesh.rotation.y = yaw;
+    // 左から振ったときは裏返す
+    mesh.scale.set(fromRight ? size : -size, size, size);
+    mesh.renderOrder = 8;
+    this._put(mesh, "shade", life);
+  }
+
+  /** 床を走る衝撃波。radius は広がりきったときの半径 */
+  wave(at, color, { radius = 1, life = 0.42, spikes = 0 } = {}) {
+    const mat = waveMaterial(radius, spikes);
+    mat.uniforms.tint.value.set(color);
+    const mesh = new THREE.Mesh(this.waveGeo, mat);
+    mesh.position.set(at.x, 0.03, at.z);
+    mesh.rotation.set(-Math.PI / 2, 0, Math.random() * TAU);
+    mesh.scale.setScalar(radius);
+    mesh.renderOrder = 4;
+    this._put(mesh, "shade", life);
+  }
+
+  /** 床の印（足元の紋・地割れ） */
+  mark(art, at, { size, tint, life = 0.6, spin = 0, fade = 0.35, ...rest }) {
+    this.stamps.add(art, new THREE.Vector3(at.x, 0.035, at.z), { flat: true, curve: "hold", rot: Math.random() * TAU, size, tint, life, spin, fade, ...rest });
+  }
+
+  _put(obj, kind, life, extra) {
+    this.layer.add(obj);
+    this.items.push({ obj, kind, life, t: 0, ...extra });
+  }
+
+  // ---------------------------------------------------------------- 立体
+
+  _solid(kind, color) {
+    const { geometry, outline } = solidOf(kind, color);
     const g = new THREE.Group();
-    g.position.copy(pos);
-    g.rotation.y = yaw;
-    const paint = (c, opacity) =>
-      new THREE.MeshBasicMaterial({
-        color: c,
-        vertexColors: kind !== "stab",
-        transparent: true,
-        opacity,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        depthTest: false,
-        toneMapped: false,
-      });
-
-    if (kind === "stab") {
-      // 突きは、相手へ伸びる細い光
-      trailGeo.stab ??= keep(gem(1).scale(0.05, 0.03, 0.42).translate(0, 0, 0.62));
-      g.add(new THREE.Mesh(trailGeo.stab, paint(color, 0.95)));
-      g.scale.setScalar(size);
-      this.items.push({ obj: g, t: 0, life: 0.2, kind: "stab", size });
-    } else {
-      const { spread, inner, outer, arcs } = TRAILS[kind];
-      trailGeo[kind] ??= crescent(spread, inner, outer);
-      const blades = [];
-      for (const [tilt, y] of arcs) {
-        const plane = new THREE.Group();
-        plane.position.y = y;
-        plane.rotation.z = fromRight ? tilt : -tilt;
-        const blade = new THREE.Mesh(trailGeo[kind], paint(color, 1));
-        // 左から振ったときは裏返して、濃い側を振り終わりに合わせる
-        blade.scale.x = fromRight ? 1 : -1;
-        plane.add(blade);
-        g.add(plane);
-        blades.push(blade);
-      }
-      g.scale.setScalar(size);
-      this.items.push({ obj: g, t: 0, life: 0.24, kind: "slash", size, blades, dir: fromRight ? 1 : -1 });
+    for (const [geo, mat] of [[geometry, this.paint], [outline, this.outline]]) {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.raycast = () => {};
+      g.add(mesh);
     }
-    g.traverse((o) => (o.renderOrder = 11)); // 相手の体より手前に見せる
-    this.layer.add(g);
+    return g;
   }
 
-  /** 当たった瞬間の火花 */
-  spark(pos, color = 0xfff0c0, size = 0.6) {
-    const star = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: sparkTexture(),
-        color,
-        transparent: true,
-        depthTest: false,
-        rotation: Math.random() * Math.PI,
-        toneMapped: false,
-      }),
-    );
-    star.position.copy(pos);
-    star.renderOrder = 12;
-    star.scale.setScalar(size * 0.5);
-    this.layer.add(star);
-    this.items.push({ obj: star, t: 0, life: 0.16, kind: "spark", size });
+  /**
+   * 飛び道具。
+   * @param {string} shape SOLIDS の名前
+   * @param {{duration?: number, trail?: (at: THREE.Vector3) => void, onArrive?: () => void}} opts
+   *   trail は飛んでいるあいだ、通ったあとに何かを残すとき
+   */
+  shoot(from, to, shape, color, { duration = 0.16, trail = null, onArrive = null } = {}) {
+    const shot = new THREE.Group();
+    const body = this._solid(shape, color);
+    shot.add(body);
+    shot.position.copy(from);
+    shot.lookAt(to);
+    // 矢や弾はまっすぐ、魔法は山なりに飛ぶ
+    const straight = shape === "bullet" || shape === "wave";
+    this._put(shot, "shot", duration, {
+      from: from.clone(),
+      to: to.clone(),
+      arc: straight ? 0 : Math.max(0.12, from.distanceTo(to) * 0.1),
+      spin: SPINNING.has(shape) ? body : null,
+      trail,
+      trailIn: 0,
+      onArrive,
+    });
   }
 
-  /** 退場の煙。丸い雲がふくらんで、しぼんで消える */
-  poof(tile) {
-    const { size = 1 } = tile;
-    this._puffs(worldOf(tile, 0.18 * size), { n: 6 * size, size, colors: [0xd9cfe8, 0xf4eefc] });
+  /**
+   * 空から落ちてくるもの。seconds 後に at へ着く。
+   * @param {[string, number, object][]} tail 後ろに引く炎。[絵, どれだけ後ろか, 判子の指定]
+   * @param {(at: THREE.Vector3) => void} trail 通ったあとに残すもの
+   */
+  drop(at, shape, { seconds, tail, trail }) {
+    const body = this._solid(shape, 0);
+    const from = new THREE.Vector3(at.x + 1.7, at.y + 4.6, at.z + 1.2);
+    const back = from.clone().sub(at).normalize();
+    body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back);
+    body.position.copy(from);
+    const rot = this._seen(at, from).rot - Math.PI / 2; // 炎の傾きは、画面で見える落ち方に合わせる
+    const riders = tail.map(([art, d, opts]) => [this.stamp(art, from, { life: seconds, curve: "hold", rot, ...opts }), back.clone().multiplyScalar(d)]);
+    this._put(body, "drop", seconds, { from, to: at.clone(), trail, trailIn: 0, riders });
   }
 
-  /** ボスの大地割り。土けむりが上がり、衝撃が床を2度走る */
-  quake(tile) {
-    const reach = tile.size / 2 + 2; // 届くのは、体のまわり2マス
-    this.impact(tile, 0xffb36b, reach * 2);
-    this.after(0.1, () => this.impact(tile, 0xff7a3c, reach * 1.5));
-    this._puffs(worldOf(tile, 0.1), { n: 14, size: 1.5, from: tile.size / 2, colors: [0xb79c80, 0xd8c3a5] });
+  /** 床から突き出て、引っ込む */
+  sprout(at, shape, { life = 0.6, size = 1 } = {}) {
+    const body = this._solid(shape, 0);
+    body.position.set(at.x, 0, at.z);
+    body.rotation.y = Math.random() * TAU;
+    body.scale.set(size, 0.01, size);
+    this._put(body, "sprout", life, { size });
   }
 
-  /** 四方へ散る丸い雲。from は中心からどれだけ離れて湧くか */
-  _puffs(center, { n, size, from = 0, colors }) {
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random();
-      const puff = new THREE.Mesh(
-        this.puffGeo,
-        new THREE.MeshBasicMaterial({ color: colors[i % 2], toneMapped: false }),
-      );
-      puff.position.copy(center);
-      puff.position.x += Math.cos(a) * from;
-      puff.position.z += Math.sin(a) * from;
-      this.layer.add(puff);
-      this.items.push({
-        obj: puff,
-        t: 0,
-        life: 0.42 + Math.random() * 0.14,
-        kind: "puff",
-        size: (0.13 + Math.random() * 0.07) * size,
-        dir: new THREE.Vector3(Math.cos(a) * 0.9, 0.5 + Math.random() * 0.7, Math.sin(a) * 0.9).multiplyScalar(size),
-      });
-    }
-  }
+  // ---------------------------------------------------------------- 文字
 
   /**
    * 浮かび上がるダメージ数値。
@@ -368,6 +522,7 @@ export class Effects {
         map: textTexture(text, color),
         transparent: true,
         depthTest: false,
+        toneMapped: false,
       }),
     );
     sprite.scale.set(scale * 2, scale, 1);
@@ -376,114 +531,15 @@ export class Effects {
     sprite.position.y += (Math.random() - 0.5) * 0.3 * spread;
     sprite.position.z += (Math.random() - 0.5) * 0.4;
     sprite.renderOrder = 20;
-    this.layer.add(sprite);
-
-    this.items.push({ obj: sprite, t: 0, life, kind: "text", rise, baseScale: scale });
+    this._put(sprite, "text", life, { rise, scale });
   }
 
-  /** 地面に広がる衝撃波リング */
-  impact(tile, color, radius = 1.2) {
-    const p = worldOf(tile, 0.03);
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.7,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const ring = new THREE.Mesh(this.ringGeo, mat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.copy(p);
-    ring.scale.setScalar(0.25);
-    ring.renderOrder = 4;
-    this.layer.add(ring);
-    this.items.push({ obj: ring, t: 0, life: 0.5, kind: "ring", radius });
-
-    // 中心の閃光
-    const flashSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: glowTexture(),
-        color,
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    flashSprite.position.copy(p).setY(0.45);
-    flashSprite.scale.setScalar(radius * 1.4);
-    this.layer.add(flashSprite);
-    this.items.push({ obj: flashSprite, t: 0, life: 0.32, kind: "flash" });
-  }
-
-  /** ビショップの聖光十字（斜め4方向へ伸びる光の帯） */
-  beamCross(centerTile, color) {
-    const p = worldOf(centerTile, 0.04);
-    const group = new THREE.Group();
-    group.position.copy(p);
-
-    const geo = new THREE.PlaneGeometry(0.42, 11);
-    for (const rot of [Math.PI / 4, -Math.PI / 4]) {
-      const mat = new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const beam = new THREE.Mesh(geo, mat);
-      beam.rotation.x = -Math.PI / 2;
-      beam.rotation.z = rot;
-      group.add(beam);
-    }
-    group.renderOrder = 4;
-    this.layer.add(group);
-    this.items.push({ obj: group, t: 0, life: 0.55, kind: "beam" });
-    this.impact(centerTile, color, 1.4);
-  }
-
-  /** 狙撃の弾道（2点を結ぶ細い光の線） */
-  tracer(from, to, color) {
-    const dir = to.clone().sub(from);
-    const len = dir.length();
-    if (len < 0.01) return;
-
-    const geo = new THREE.CylinderGeometry(0.018, 0.018, len, 6, 1, true);
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.95,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const beam = new THREE.Mesh(geo, mat);
-    beam.position.copy(from).addScaledVector(dir, 0.5);
-    // 円柱の軸(+Y)を from→to の向きへ倒す
-    beam.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      dir.clone().normalize(),
-    );
-    this.layer.add(beam);
-    this.items.push({ obj: beam, t: 0, life: 0.3, kind: "tracer" });
-  }
-
-  /** 天から降りる光柱（スキル詠唱の合図） */
-  castPillar(pos, color) {
-    const geo = new THREE.CylinderGeometry(0.34, 0.5, 3.2, 20, 1, true);
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.32,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const cyl = new THREE.Mesh(geo, mat);
-    cyl.position.copy(pos).setY(1.6);
-    this.layer.add(cyl);
-    this.items.push({ obj: cyl, t: 0, life: 0.5, kind: "pillar" });
+  /** 退場の煙。縁のある雲がふくらんで、しぼんで消える */
+  poof(tile) {
+    const { size = 1 } = tile;
+    const at = worldOf(tile, 0.25 * size);
+    this.spray("cloud", at, { n: 6 * size, tint: [0xd9cfe8, 0xf4eefc], size: 0.42 * size, speed: 1.3 * size, up: 0.9 * size, life: 0.5 });
+    this.spray("star", at, { n: 3, tint: GOLD, size: 0.26, speed: 1.5, up: 2.2, gravity: 4, life: 0.55, spin: 6 });
   }
 
   // ---------------------------------------------------------------- 更新
@@ -504,82 +560,31 @@ export class Effects {
       const k = Math.min(1, it.t / it.life);
 
       switch (it.kind) {
-        case "projectile": {
+        case "shade":
+          it.obj.material.uniforms.t.value = k;
+          break;
+        case "shot": {
           it.obj.position.lerpVectors(it.from, it.to, k);
           it.obj.position.y += Math.sin(k * Math.PI) * it.arc;
           if (it.spin) it.spin.rotation.z += dt * 14;
-          // 尾を引く
-          it.tailIn -= dt;
-          if (it.tailIn <= 0) {
-            it.tailIn = 0.03;
-            const puff = this._glow(it.tail, 0.34);
-            puff.position.copy(it.obj.position);
-            this.layer.add(puff);
-            this.items.push({ obj: puff, t: 0, life: 0.18, kind: "fade" });
-          }
+          this._leave(it, dt);
           break;
         }
-        case "fade": {
-          it.obj.material.opacity = 1 - k;
-          it.obj.scale.setScalar(0.34 * (1 - k * 0.7));
+        case "drop":
+          it.obj.position.lerpVectors(it.from, it.to, k ** 1.3);
+          for (const [stamp, off] of it.riders) if (stamp) ({ x: stamp.x, y: stamp.y, z: stamp.z } = off.clone().add(it.obj.position));
+          this._leave(it, dt);
           break;
-        }
-        case "slash": {
-          // 振り抜く向きに少し回しながら消す
-          for (const b of it.blades) {
-            b.rotation.y = it.dir * (k * 0.9 - 0.5);
-            b.material.opacity = 1 - k * k;
-          }
-          it.obj.scale.setScalar(it.size * (0.9 + k * 0.22));
-          break;
-        }
-        case "stab": {
-          it.obj.scale.set(it.size * (1 - k * 0.7), it.size, it.size * (0.7 + k * 0.45));
-          it.obj.children[0].material.opacity = 1 - k * k;
-          break;
-        }
-        case "spark": {
-          it.obj.scale.setScalar(it.size * (0.5 + k * 0.6));
-          it.obj.material.opacity = k < 0.5 ? 1 : (1 - k) * 2;
-          break;
-        }
-        case "puff": {
-          it.obj.position.addScaledVector(it.dir, dt * (1 - k));
-          it.obj.scale.setScalar(it.size * Math.sin(Math.min(1, k * 1.15 + 0.12) * Math.PI) + 0.001);
+        case "sprout": {
+          const h = k < 0.25 ? spring(k / 0.25) : k > 0.75 ? 1 - ((k - 0.75) / 0.25) ** 2 : 1;
+          it.obj.scale.set(it.size * (0.7 + 0.3 * Math.min(1, h)), it.size * Math.max(0.01, h), it.size * (0.7 + 0.3 * Math.min(1, h)));
           break;
         }
         case "text": {
           it.obj.position.y += it.rise * dt;
-          const pop = k < 0.18 ? 1 + (0.18 - k) * 2.2 : 1;
-          it.obj.scale.set(it.baseScale * 2 * pop, it.baseScale * pop, 1);
+          const pop = k < 0.18 ? 1 + (0.18 - k) * 3 : 1;
+          it.obj.scale.set(it.scale * 2 * pop, it.scale * pop, 1);
           it.obj.material.opacity = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
-          break;
-        }
-        case "ring": {
-          it.obj.scale.setScalar(0.25 + k * it.radius);
-          it.obj.material.opacity = 0.7 * (1 - k);
-          break;
-        }
-        case "flash": {
-          // 光を足す描き方なので、強くすると盤ごと白く飛んでキャラクターが見えなくなる
-          it.obj.material.opacity = 0.45 * (1 - k);
-          it.obj.scale.multiplyScalar(1 + dt * 1.6);
-          break;
-        }
-        case "beam": {
-          const s = 0.3 + k * 1.1;
-          it.obj.scale.set(s, 1, 1);
-          for (const c of it.obj.children) c.material.opacity = 0.85 * (1 - k);
-          break;
-        }
-        case "pillar": {
-          it.obj.material.opacity = 0.32 * (1 - k);
-          it.obj.scale.set(1 + k * 0.4, 1, 1 + k * 0.4);
-          break;
-        }
-        case "tracer": {
-          it.obj.material.opacity = 0.95 * (1 - k);
-          it.obj.scale.set(1 - k * 0.7, 1, 1 - k * 0.7);
           break;
         }
         default:
@@ -587,34 +592,41 @@ export class Effects {
       }
 
       if (k >= 1) {
-        if (it.kind === "projectile") it.onArrive?.();
         this._dispose(it.obj);
         this.items.splice(i, 1);
+        it.onArrive?.();
       }
     }
+
+    this.stamps.update(dt);
+  }
+
+  /** 飛んでいるものの、通ったあとを残す */
+  _leave(it, dt) {
+    it.trailIn -= dt;
+    if (!it.trail || it.trailIn > 0) return;
+    it.trailIn = 0.03;
+    it.trail(it.obj.position);
   }
 
   _dispose(obj) {
     this.layer.remove(obj);
-    obj.traverse?.((o) => {
-      if (o.isMesh || o.isSprite) {
-        if (o.isMesh && !o.geometry.userData.shared) {
-          o.geometry.dispose();
-        }
-        o.material?.dispose?.();
-      }
+    obj.traverse((o) => {
+      if (!o.isMesh && !o.isSprite) return;
+      // 形と、立体の素材は使い回す
+      if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose();
+      if (o.material !== this.paint && o.material !== this.outline) o.material.dispose();
     });
   }
 
-  /** 戦闘で使う素材を一通り出しておく。起動時に描いておけば、最初の一撃で引っかからない */
+  /** 戦闘で使う素材と形を一通り出しておく。起動時に描いておけば、最初の一撃で引っかからない */
   rehearse() {
     const p = new THREE.Vector3(0, 0.5, 0);
-    this.slash(p, 0, "cut", 0xffffff);
-    this.slash(p, 0, "stab", 0xffffff);
-    this.projectile(p, new THREE.Vector3(0, 0.5, 1), 0xffffff, { shape: "fire" });
-    this.spark(p);
-    this.poof({ c: 3, r: 3 });
-    this.impact({ c: 3, r: 3 }, 0xffffff);
+    this.blade(p, 0, "cut", 0xffffff);
+    this.wave(p, 0xffffff);
+    this.shoot(p, new THREE.Vector3(0, 0.5, 1), "fire", 0xff8a3c);
+    this.stamp("burst", p, { life: 9 });
+    this.stamps.update(0.01);
   }
 
   /** ラウンドをまたぐ時の後始末 */
@@ -622,5 +634,6 @@ export class Effects {
     for (const it of this.items) this._dispose(it.obj);
     this.items.length = 0;
     this.timers.length = 0;
+    this.stamps.clear();
   }
 }
