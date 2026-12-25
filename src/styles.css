@@ -607,21 +607,12 @@ html, body {
   display: grid;
   place-items: center;
   min-height: 150px;
-  border-style: dashed;
-  opacity: 0.4;
+  --frame: var(--frame-choice);
+  opacity: 0.55;
   cursor: default;
+  pointer-events: none;
 }
-.card--sold::before { display: none; }
-.card--sold:hover { transform: none; background: rgba(255, 255, 255, 0.05); }
-.card__soldTag { font-size: 12px; letter-spacing: 0.2em; color: var(--muted); }
-
-/* コストバッジは帯の色をコストに合わせる */
-/* 値札の色もレアリティに合わせる */
-.card__cost {
-  background: color-mix(in srgb, var(--rarity, var(--gold)) 18%, transparent);
-  border-color: color-mix(in srgb, var(--rarity, var(--gold)) 55%, transparent);
-  color: var(--rarity, var(--gold));
-}
+.card__soldTag { font-size: 13px; letter-spacing: 0.2em; color: #ecd096; }
 
 .income--xp { margin-top: 6px; border-left-color: var(--ally); background: rgba(90, 210, 255, 0.08); }
 .result-hint { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
@@ -838,28 +829,27 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   grid-column: 1 / -1;
   margin: 0;
   padding: 14px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-image: var(--frame-choice) 25% / 15px / 2px;
   text-align: center;
   font-size: 13px;
   color: var(--muted);
 }
-.roster--owned .card { border-color: rgba(90, 210, 255, 0.28); }
 
 /* 操作ボタンを持つカードは、それ自体はクリック対象にしない */
 .card--static { cursor: default; }
-.card--static:hover { transform: none; background: rgba(255, 255, 255, 0.05); }
+.card--static:hover { transform: none; }
 /* ただしショップのカードは、本体を押すと詳細や購入になる */
 .roster--shop .card--static,
 .roster--owned .card--static { cursor: pointer; }
-.roster--shop .card--static:hover,
-.roster--owned .card--static:hover { background: rgba(255, 255, 255, 0.1); }
 .card__actions {
   display: flex;
   gap: 6px;
   margin-top: 9px;
   padding-top: 9px;
-  border-top: 1px solid var(--line);
+  border: 0 solid transparent;
+  border-top-width: 1px;
+  border-image: linear-gradient(90deg, transparent, #c0924c 30% 70%, transparent) 1;
 }
 .cardbtn {
   --up: var(--small-purple);
@@ -880,29 +870,26 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 /* コスト・売却額・配置のバッジ */
 .card__cost {
   position: absolute;
-  top: 9px;
-  right: 9px;
-  background: rgba(245, 196, 81, 0.16);
-  border: 1px solid rgba(245, 196, 81, 0.45);
-  color: var(--gold);
-  border-radius: 999px;
-  padding: 1px 7px;
-  font-size: 10.5px;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffdf85;
+  text-shadow: var(--ink-edge);
+  font-size: 14px;
   font-weight: 800;
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
-.card__cost--sell {
-  background: rgba(255, 107, 107, 0.14);
-  border-color: rgba(255, 107, 107, 0.42);
-  color: #ff9d9d;
-}
+.card__cost .glyph { width: 17px; height: 17px; margin: 0; }
 /* ---------- 予約（この枠だけリロードで残す） ---------- */
 /* 左上には絵柄があるので、値段の左隣に置く */
 /* 予約のピン。絵は紋章（emblems.js）で、押せる範囲は絵より少し広くとる */
 .card__keep {
   position: absolute;
   top: 6px;
-  right: 45px;
+  right: 60px;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -914,10 +901,6 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .card__keep .emblem { width: 100%; height: 100%; }
 .card__keep:hover { filter: brightness(1.18); }
 .card__keep:focus-visible { outline: 2px solid var(--ally); outline-offset: 2px; }
-.card[data-kept="true"] {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.25);
-}
 .shop__hint {
   margin: 12px 0 0;
   font-size: 12px;
@@ -930,10 +913,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   right: 9px;
   font-size: 9.5px;
   letter-spacing: 0.1em;
-  color: var(--muted);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 0 5px;
+  color: #ecd096;
 }
 
 /* リザルトの収入表示 */
@@ -1095,18 +1075,15 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   padding: 6px;
   overflow: visible;
 }
-.roster--enemy .card { border-color: rgba(255, 107, 107, 0.3); }
 .card__count {
   position: absolute;
   top: 9px;
   right: 9px;
-  background: rgba(255, 107, 107, 0.16);
-  border: 1px solid rgba(255, 107, 107, 0.45);
-  color: #ff9d9d;
-  border-radius: 999px;
-  padding: 1px 7px;
-  font-size: 10.5px;
+  color: #ffb3a6;
+  text-shadow: var(--ink-edge);
+  font-size: 14px;
   font-weight: 800;
+  line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1132,6 +1109,25 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   line-height: 1;
 }
 .unitface img { width: 100%; height: 100%; display: block; pointer-events: none; }
+/* 顔は作戦の紋章と同じ金の板にはめる。板・板の形に切り抜いた顔・金の縁の順に重ねる */
+:root[data-plates] .unitface:not(.pickchip *) {
+  position: relative;
+  overflow: visible;
+  border-radius: 0;
+  background: var(--face) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+:root[data-plates] .unitface:not(.pickchip *) img {
+  -webkit-mask: var(--face-mask) center / 100% 100% no-repeat;
+  mask: var(--face-mask) center / 100% 100% no-repeat;
+}
+:root[data-plates] .unitface:not(.pickchip *)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--face-edge) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
 
 /* ---------- ユニットの詳細シート（主に縦画面） ---------- */
 .sheetback {
@@ -1206,22 +1202,19 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .unitsheet__name { font-size: 17px; font-weight: 800; }
 .unitsheet__stars { color: var(--gold); font-size: 13px; letter-spacing: 1px; }
 .unitsheet__role { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+/* 値札。カードの値札と同じ */
 .unitsheet__cost {
   flex: none;
-  background: rgba(245, 196, 81, 0.16);
-  border: 1px solid rgba(245, 196, 81, 0.45);
-  color: var(--gold);
-  border-radius: 999px;
-  padding: 3px 11px;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffdf85;
+  text-shadow: var(--ink-edge);
+  font-size: 18px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.unitsheet__cost {
-  background: color-mix(in srgb, var(--rarity, var(--gold)) 18%, transparent);
-  border-color: color-mix(in srgb, var(--rarity, var(--gold)) 55%, transparent);
-  color: var(--rarity, var(--gold));
-}
+.unitsheet__cost .glyph { width: 20px; height: 20px; margin: 0; }
 .unitsheet[data-rarity="uncommon"] { --frame-sheet: var(--frame-sheet-uncommon); }
 .unitsheet[data-rarity="rare"] { --frame-sheet: var(--frame-sheet-rare); }
 .unitsheet[data-rarity="epic"] { --frame-sheet: var(--frame-sheet-epic); }
@@ -2200,60 +2193,36 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   position: relative;
   --hue: var(--muted);
   text-align: left;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1.5px solid var(--line);
+  /* 枠の絵は、レアリティごとに plates.js が作る。中の地も絵が塗る */
+  background: none;
+  border: 1.5px solid transparent;
   border-radius: 12px;
+  border-image: var(--frame) 25% fill / 15px / 2px;
   padding: 11px;
   cursor: pointer;
   color: inherit;
   font-family: inherit;
-  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  transition: transform 0.14s ease, filter 0.14s ease;
 }
-.card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--hue);
-  opacity: 0.9;
+@media (hover: hover) {
+  .card:hover { transform: translateY(-3px); filter: brightness(1.15); }
 }
-.card:hover { transform: translateY(-3px); background: rgba(255, 255, 255, 0.1); }
-
-/* カードの縁はレアリティ色。中の差し色（--hue）は種類の識別用 */
-.card { border-color: color-mix(in srgb, var(--rarity, var(--line)) 55%, transparent); }
-.card:hover { border-color: var(--rarity, var(--line)); }
 .card__rarity {
+  display: flex;
+  align-items: center;
+  gap: 3px;
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--rarity, var(--muted));
   margin-top: 2px;
 }
+.card__rarity .glyph { flex: none; width: 14px; height: 14px; margin: 0; }
 /* レジェンドだけ、ほんの少し光らせて別格に見せる */
-.card[data-rarity="legendary"] { box-shadow: 0 0 0 1px rgba(245, 184, 61, 0.3); }
-.card[data-selected="true"] {
-  border-color: var(--ally);
-  background: rgba(90, 210, 255, 0.14);
-  box-shadow: 0 0 0 3px rgba(90, 210, 255, 0.16);
-}
+.card[data-rarity="legendary"] { filter: drop-shadow(0 0 4px rgba(245, 184, 61, 0.45)); }
+/* 予約した枠は、枠ごと金色に光らせる */
+.card[data-kept="true"] { filter: drop-shadow(0 0 1px #ffe08a) drop-shadow(0 0 5px rgba(255, 208, 90, 0.85)); }
 .card[data-disabled="true"] { opacity: 0.38; pointer-events: none; }
-.card__order {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ally);
-  color: #05121b;
-  font-size: 12px;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-}
 .card__face .unitface { width: 58px; }
 .card__name { font-weight: 700; margin-top: 4px; font-size: 14px; }
 .card__role { font-size: 10.5px; color: var(--muted); letter-spacing: 0.06em; }
@@ -2463,13 +2432,12 @@ kbd {
     min-height: 0;
     text-align: center;
   }
-  .card::before { top: 6px; bottom: 6px; width: 2px; }
-  .card__face .unitface { width: 48px; }
+  .card__face .unitface { width: 54px; margin: -3px 0; }
   .card__name { font-size: 11.5px; margin-top: 3px; line-height: 1.25; }
 
   /* 一覧では出さない情報 */
   .card__role,
-  .card__rarity,
+  .card__rarity span,
   .card__bars,
   .card__skill,
   .card__traits { display: none; }
@@ -2498,7 +2466,12 @@ kbd {
   .card__keep { top: 2px; left: 2px; right: auto; width: 23px; height: 23px; }
 
   /* 相手の「×2」は、中央の顔アイコンに重ならないよう隅へ寄せる */
-  .card__count { top: 3px; right: 3px; padding: 0 5px; font-size: 10px; }
+  .card__count { top: 4px; right: 6px; font-size: 13px; }
+  /* レアリティは宝石だけにして、ピンと反対の隅へ */
+  .card__rarity { position: absolute; top: 6px; right: 6px; margin: 0; }
+  .card__rarity .glyph { width: 15px; height: 15px; }
+  /* 相手の一覧では、そこに「×2」が入る */
+  .roster--enemy .card__rarity { display: none; }
 
   /* レベルとボタンは縦に積む（横並びだと文字が折り返して読めない） */
   .shop__bar { grid-template-columns: 1fr; gap: 12px; }
@@ -2526,6 +2499,10 @@ kbd {
 .btn,
 .stat__value,
 .odds,
+.card__cost,
+.unitsheet__cost,
+.card__count,
+.card__soldTag,
 .levelbadge,
 .opening__name,
 .card__name,
