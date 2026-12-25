@@ -8,6 +8,7 @@ import { createStage, worldOf, COLORS } from "./render/scene.js";
 import { UnitView, DEATH_TIME } from "./render/unitView.js";
 import { prepareCharacters } from "./render/characters.js";
 import { Effects } from "./render/effects.js";
+import * as fx from "./render/attackEffects.js";
 import { Showcase } from "./render/showcase.js";
 import { createTitle } from "./render/title.js";
 import { BattleEngine, createUnit } from "./core/battle.js";
@@ -32,8 +33,6 @@ const DAMAGE_COLOR = {
   [DamageType.MAGIC]: "#d9a8ff",
   [DamageType.TRUE]: "#ffffff",
 };
-/** 近接攻撃の軌跡の色 */
-const TRAIL_COLOR = { player: 0xe4f6ff, enemy: 0xffe0c8 };
 
 installPlates();
 const loading = new Loading(document.getElementById("loading"));
@@ -51,7 +50,7 @@ const stage = await createStage(document.getElementById("stage"), (ratio, label)
 const title = await createTitle(stage.renderer, (ratio) =>
   loading.report(0.55 + ratio * 0.25, "コマを並べています"),
 ).catch(failLoading);
-const effects = new Effects(stage.fxLayer);
+const effects = new Effects(stage.fxLayer, stage.camera);
 const game = new Game();
 
 /** @type {Map<number, UnitView>} */
@@ -454,18 +453,9 @@ function handleEvent(type, p) {
       const v = viewOf(p.unit);
       if (!v) break;
       const fromRight = v.strike(p.target.tile, 1 / engine.effectiveAttackSpeed(p.unit));
-      if (v.def.shot) {
-        const [shape, color] = v.def.shot;
-        effects.projectile(v.muzzle(), headPos(p.target, 0), color, { duration: 0.16, shape });
-      } else {
-        // 刃は振り下ろしの途中で見えるほうが自然なので、軌跡は当たる瞬間に出す
-        effects.slash(v.worldPos(v.chestHeight * 0.85), v.yaw, v.def.trail, TRAIL_COLOR[p.unit.team], {
-          fromRight,
-        });
-        effects.after(0.05, () => effects.spark(headPos(p.target, 0)));
-        // 巨体のこぶしは、床まで響く
-        if (p.unit.def.boss) effects.impact(p.target.tile, 0xffc98a, 1.3);
-      }
+      const to = headPos(p.target, 0);
+      if (v.def.shot) fx.shoot(effects, v, to);
+      else fx.swing(effects, v, to, fromRight); // 軌跡は、当たる瞬間に出す
       break;
     }
 
@@ -477,6 +467,9 @@ function handleEvent(type, p) {
       effects.after(delay ?? 0, () => {
         const v = viewOf(unit);
         v?.flash(type === DamageType.MAGIC ? 1.2 : 1);
+        // スキルに巻き込まれた全員に、攻撃した側の印を付ける
+        const by = p.skill && viewOf(p.source);
+        if (by && unit !== p.source) fx.land(effects, by.def, p.source.typeId, headPos(unit, 0), 0.75);
         // 大きなコマには一度に何人もの数字が出るので、体の上へ散らす
         const wide = (unit.tile.size ?? 1) > 1;
         effects.floatingText(headPos(unit, wide ? -0.3 : 0.34), String(amount), DAMAGE_COLOR[type] ?? "#fff", {
@@ -490,11 +483,15 @@ function handleEvent(type, p) {
 
     case "heal": {
       effects.floatingText(headPos(p.unit, 0.34), `+${p.amount}`, "#7ef2a8", { scale: 0.55 });
+      const v = viewOf(p.unit);
+      if (v) fx.heal(effects, v);
       break;
     }
 
     case "shield": {
-      effects.floatingText(headPos(p.unit, 0.34), `+${p.amount}`, "#dbeafe", { scale: 0.55 });
+      effects.floatingText(headPos(p.unit, 0.34), `+${p.amount}`, "#a9ccff", { scale: 0.55 });
+      const v = viewOf(p.unit);
+      if (v) fx.shield(effects, v);
       break;
     }
 
@@ -519,7 +516,7 @@ function handleEvent(type, p) {
       if (v) {
         v.pulse(0xffe27a);
         v.castSkill(p.target?.tile);
-        effects.castPillar(v.worldPos(0), 0xffe27a);
+        fx.cast(effects, v);
         effects.floatingText(headPos(p.unit, 0.6), p.name, "#ffe27a", {
           scale: 0.5,
           rise: 0.6,
@@ -529,17 +526,20 @@ function handleEvent(type, p) {
       break;
     }
 
-    case "impact":
-      effects.impact(p.tile, p.color, p.radius);
-      break;
-
-    case "beamCross":
-      effects.beamCross(p.center, p.color);
-      break;
-
-    case "buffPulse": {
+    // スキルが炸裂した
+    case "impact": {
       const v = viewOf(p.unit);
-      v?.pulse(p.color);
+      if (v) fx.burst(effects, v, p.tile, p.delay);
+      break;
+    }
+
+    // 強化・回復・弱体などを受けた
+    case "bless": {
+      const v = viewOf(p.unit);
+      if (v) {
+        v.pulse(fx.tintOf(p.by));
+        fx.bless(effects, p.by, v);
+      }
       break;
     }
 
@@ -547,7 +547,6 @@ function handleEvent(type, p) {
     case "spawn": {
       const view = new UnitView(p.unit, stage.unitLayer);
       views.set(p.unit.uid, view);
-      effects.impact(p.unit.tile, 0xb98aff, 1.4);
       hud.log(`${p.owner.team === "player" ? '<b class="ally">' : '<b class="enemy">'}${p.owner.def.name}</b> が <em>${p.unit.def.name}</em> を召喚`);
       break;
     }
@@ -558,6 +557,7 @@ function handleEvent(type, p) {
       if (v) {
         v.pulse(0xb08aff);
         v.stun(p.duration);
+        fx.stunned(effects, v);
         effects.floatingText(headPos(p.unit, 0.5), "スタン", "#c9a8ff", {
           scale: 0.44,
           rise: 0.5,
@@ -567,30 +567,21 @@ function handleEvent(type, p) {
       break;
     }
 
-    // ボスが地面を叩いた
-    case "quake": {
-      const area = { ...p.unit.tile };
-      effects.after(p.delay, () => effects.quake(area));
-      break;
-    }
-
     // 弓兵の追加の矢
     case "arrow": {
       const v = viewOf(p.unit);
       if (!v) break;
       const to = headPos(p.target, 0);
-      effects.after(p.delay ?? 0, () =>
-        effects.projectile(v.muzzle(), to, 0xffe6a8, { duration: 0.14, shape: "arrow" }),
-      );
+      effects.after(p.delay, () => fx.shoot(effects, v, to, { duration: 0.1, mark: false })); // 印はダメージのほうで出す
       break;
     }
 
-    // 狙撃手の一撃（射線を引く）
+    // 狙撃手の一撃
     case "snipe": {
       const v = viewOf(p.unit);
       if (!v) break;
       v.faceTile(p.target.tile);
-      effects.tracer(v.muzzle(), headPos(p.target, 0), 0xffd08a);
+      fx.snipe(effects, v, headPos(p.target, 0), p.delay);
       break;
     }
 
@@ -598,8 +589,7 @@ function handleEvent(type, p) {
     case "thrust": {
       const v = viewOf(p.unit);
       if (!v) break;
-      effects.slash(v.worldPos(v.chestHeight), v.yaw, "stab", 0xffe2a0, { size: 2 });
-      effects.impact(p.target.tile, 0xdfe8ff, 1.6);
+      fx.pierce(effects, v, p.target.tile, p.dir);
       break;
     }
 

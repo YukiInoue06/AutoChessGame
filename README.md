@@ -396,7 +396,9 @@ src/
     titleArt.js       その背景（夕焼け空・雲・城・闘技場・巨大な駒・階段）
     showcase.js       ユニットの詳細に出す3Dの舞台（スワイプで回転）と、同じモデルから撮る顔アイコン
     unitView.js       1体ぶんの見た目（HP/マナバー・移動や被弾の演出）
-    effects.js        弾・ダメージ数値・衝撃波などのエフェクト
+    attackEffects.js  攻撃・スキルごとの演出の中身（どの絵を、どの色で、いつ出すか）
+    effects.js        演出を出す道具（斬撃・衝撃波・飛び道具・立ち上がる岩や氷・ダメージ数値）
+    stamps.js         星・炎・煙・ハートなどの絵。何十個出ても1回の描画でまとめて出す
   audio/sound.js      BGMと効果音（WebAudio で合成。音源ファイルなし）
   input/placement.js  ドラッグ配置とコマ選択
   ui/hud.js           DOM の UI（ヘッダー・ログ・各種オーバーレイ）

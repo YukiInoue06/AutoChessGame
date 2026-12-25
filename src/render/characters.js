@@ -565,7 +565,7 @@ function beastBody(s, o) {
 
 /**
  * attack: 通常攻撃の動き / skill: スキルの動き / stance: 構え（motion.js）
- * shot:   飛ばすものの形と色（遠距離）
+ * shot:   飛ばすものの形（遠距離）。effects.js の SOLIDS の名前
  * trail:  斬撃の軌跡（近接）。null なら出さない
  * gown:   裾の長い服か（歩幅を小さくする）
  * muzzle: 弾が出る場所。[骨, 握った向きでの位置]
@@ -624,7 +624,7 @@ const CHARACTERS = {
   },
 
   bishop: {
-    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["holy", 0xffe9a8], muzzle: ["handR", [0, 0.5, 0]],
+    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: "holy", muzzle: ["handR", [0, 0.5, 0]],
     make(s, c) {
       face(s, { eye: { iris: 0x5c8f3f, slant: -0.12, lid: 0.12 }, brow: 0xb9a68c, brows: { tilt: -0.12, arch: 0.009 } });
       hair(s, 0xe9dcc0, { fringe: 4, nape: true, under: true });
@@ -677,7 +677,7 @@ const CHARACTERS = {
   },
 
   queen: {
-    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["star", 0xff7ac0], muzzle: ["handR", [0, 0.36, 0]],
+    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: "star", muzzle: ["handR", [0, 0.36, 0]],
     rig: { leg: 0.24, torso: 0.19 },
     make(s, c) {
       const hairColor = 0x5a2344;
@@ -758,7 +758,7 @@ const CHARACTERS = {
   },
 
   archer: {
-    attack: "bow", skill: "bow", stance: "bow", shot: ["arrow", 0xffe6a8], muzzle: ["handL", [0, 0, 0.05]],
+    attack: "bow", skill: "bow", stance: "bow", shot: "arrow", muzzle: ["handL", [0, 0, 0.05]],
     bow: true,
     make(s, c) {
       const leaf = darker(c, 0.35);
@@ -784,7 +784,7 @@ const CHARACTERS = {
   },
 
   cleric: {
-    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["holy", 0x8affd8], muzzle: ["handR", [0, 0.48, 0]],
+    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: "holy", muzzle: ["handR", [0, 0.48, 0]],
     make(s, c) {
       face(s, { ear: null, eye: { iris: 0x2f9aa8, slant: -0.14, lash: 1.3, lid: 0.04 }, brow: 0xd9a25a, brows: { tilt: -0.2, arch: 0.01, thick: 0.01 }, mouth: { w: 0.028 } });
       hair(s, 0xf2c078, { sweep: -6, under: true });
@@ -810,7 +810,7 @@ const CHARACTERS = {
   },
 
   wizard: {
-    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["fire", 0xff8a3c], muzzle: ["handR", [0, 0.5, 0]],
+    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: "fire", muzzle: ["handR", [0, 0.5, 0]],
     make(s, c) {
       const white = 0xe9e4f2;
       face(s, { eye: { iris: 0x3f6fc4, lid: 0.1, slant: -0.12 }, brow: darker(white, 0.25), brows: { tilt: -0.1, arch: 0.01, thick: 0.02, len: 0.037 }, mouth: { w: 0.02 } });
@@ -949,7 +949,7 @@ const CHARACTERS = {
   },
 
   sniper: {
-    attack: "gun", skill: "gun", stance: "gun", shot: ["bullet", 0xffd08a], muzzle: ["handR", [0, 0.56, 0]],
+    attack: "gun", skill: "gun", stance: "gun", shot: "bullet", muzzle: ["handR", [0, 0.56, 0]],
     make(s, c) {
       face(s, { eye: { iris: 0x4a8a5a, slant: 0.14, lid: 0.15, only: 1 }, brow: 0x4f3423, brows: { tilt: 0.3 }, mouth: { shape: "smirk" } });
       hair(s, 0xb5652f, { fringe: 4, sweep: -12, back: 0.15, under: true });
@@ -975,7 +975,7 @@ const CHARACTERS = {
   },
 
   summoner: {
-    gown: true, attack: "conjure", skill: "raise", stance: "book", shot: ["ghost", 0xd9b0ff], muzzle: ["pet", [0, 0, 0.08]],
+    gown: true, attack: "conjure", skill: "raise", stance: "book", shot: "ghost", muzzle: ["pet", [0, 0, 0.08]],
     rig: { extra: { pet: { parent: "chest", at: [-0.27, 0.62, 0.05] } } },
     make(s, c) {
       const deep = darker(c, 0.5);
@@ -1003,7 +1003,7 @@ const CHARACTERS = {
   },
 
   bard: {
-    attack: "strum", skill: "strum", stance: "lute", shot: ["note", 0xff9ab0], muzzle: ["chest", [0, 0.05, 0.22]],
+    attack: "strum", skill: "strum", stance: "lute", shot: "note", muzzle: ["chest", [0, 0.05, 0.22]],
     make(s, c) {
       const deep = darker(c, 0.35);
       face(s, { eye: { iris: 0x4f9a3c, slant: -0.05, lid: 0.03 }, brow: 0xa8763a, brows: { y: 0.066, tilt: -0.1, arch: 0.012 }, mouth: { shape: "open", w: 0.026 } });
@@ -1025,7 +1025,7 @@ const CHARACTERS = {
   },
 
   icemage: {
-    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: ["ice", 0x9ff0ff], muzzle: ["handR", [0, 0.5, 0]],
+    gown: true, attack: "cast", skill: "raise", stance: "staff", shot: "ice", muzzle: ["handR", [0, 0.5, 0]],
     make(s, c) {
       const deep = 0x4c86c6;
       const ice = 0xd8f8ff;
@@ -1050,7 +1050,7 @@ const CHARACTERS = {
   },
 
   guardian: {
-    attack: "thrust", skill: "thrust", stance: "spear", shot: ["wave", 0xffe2a0], muzzle: ["handR", [0, 0.6, 0]], size: 1.06,
+    attack: "thrust", skill: "thrust", stance: "spear", shot: "wave", muzzle: ["handR", [0, 0.6, 0]], size: 1.06,
     rig: { leg: 0.2, torso: 0.23, wide: 0.045 },
     make(s, c) {
       const plateColor = c;
@@ -1176,7 +1176,7 @@ const CHARACTERS = {
 
   // ------------------------------------------------------------ 魔族
   imp: {
-    attack: "throw", skill: "throw", stance: "claw", shot: ["fire", 0xff6a3a], muzzle: ["handR", [0, 0.03, 0]], size: 0.92,
+    attack: "throw", skill: "throw", stance: "claw", shot: "fire", muzzle: ["handR", [0, 0.03, 0]], size: 0.92,
     rig: { leg: 0.14, torso: 0.15 },
     make(s, c) {
       const deep = darker(c, 0.4);
@@ -1193,7 +1193,7 @@ const CHARACTERS = {
   },
 
   succubus: {
-    gown: true, attack: "conjure", skill: "raise", stance: "claw", shot: ["heart", 0xff7ad0], muzzle: ["handR", [0, 0.06, 0.05]],
+    gown: true, attack: "conjure", skill: "raise", stance: "claw", shot: "heart", muzzle: ["handR", [0, 0.06, 0.05]],
     make(s, c) {
       const night = 0x3a2350;
       const hairColor = 0xf09ad0;
