@@ -15,6 +15,12 @@ import { Sculpt, plate, ball, rbox, cyl, cone, gem } from "./sculpt.js";
 import { toonMaterial, outlineMaterial } from "./toon.js";
 import { Stamps, INK, GOLD } from "./stamps.js";
 
+/**
+ * 演出の大きさ。ここを変えると、絵・斬撃・立体・散らばり方がまとめて大きく（小さく）なる。
+ * スキルの届く範囲を示す輪（wave の reach）と、2点を結ぶ線の長さだけは、これで縮めない。
+ */
+const SIZE = 0.8;
+
 const TAU = Math.PI * 2;
 const between = (a, b) => a + Math.random() * (b - a);
 const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
@@ -137,7 +143,7 @@ const waveMaterial = (radius, spikes) =>
        float jag = abs(fract(a * 14.0 / 6.2831853) - 0.5) * 2.0;
        float outer = mix(0.22, 1.0, go) * (1.0 - spikes * jag * (0.7 + 0.3 * sin(a * 5.0)));
        // 大きな輪でも、帯は細いまま。床を覆わない
-       float wide = min(outer * 0.5, 0.3 / radius) * pow(1.0 - t, 0.7);
+       float wide = min(outer * 0.5, 0.24 / radius) * pow(1.0 - t, 0.7);
        float d = outer - length(vAt);
        if (d < 0.0 || d > wide) discard;
        gl_FragColor = vec4(bands(min(d, wide - d) * radius, wide * radius * 0.5), 1.0);
@@ -339,9 +345,9 @@ export class Effects {
 
   // ---------------------------------------------------------------- 判子
 
-  /** 絵を1つ出す。中身は stamps.js の add */
-  stamp(art, at, opts) {
-    return this.stamps.add(art, at, opts);
+  /** 絵を1つ出す。指定の中身は stamps.js の add */
+  stamp(art, at, { size, tall = size, fly = null, ...rest }) {
+    return this.stamps.add(art, at, { size: size * SIZE, tall: tall * SIZE, fly: fly && [fly[0], fly[1] * SIZE, fly[2] * SIZE], ...rest });
   }
 
   /**
@@ -363,11 +369,11 @@ export class Effects {
     const vel = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       const a = start + ((i + Math.random() * 0.6) / n) * TAU;
-      p.set(at.x + Math.cos(a) * from, at.y, at.z + Math.sin(a) * from);
-      const v = speed * between(0.6, 1.15);
-      vel.set(Math.cos(a) * v, up * between(0.6, 1.2), Math.sin(a) * v);
-      this.stamps.add(oneOf(arts), p, {
-        tint: tints[i % tints.length], size: size * between(0.75, 1.2), life: life * between(0.75, 1.15), vel, gravity, drag,
+      p.set(at.x + Math.cos(a) * from * SIZE, at.y, at.z + Math.sin(a) * from * SIZE);
+      const v = speed * between(0.6, 1.15) * SIZE;
+      vel.set(Math.cos(a) * v, up * between(0.6, 1.2) * SIZE, Math.sin(a) * v);
+      this.stamp(oneOf(arts), p, {
+        tint: tints[i % tints.length], size: size * between(0.75, 1.2), life: life * between(0.75, 1.15), vel, gravity: gravity * SIZE, drag,
         rot: tilt ?? between(-0.5, 0.5), spin: spin * (Math.random() < 0.5 ? -1 : 1) * between(0.6, 1.2), ...rest,
       });
     }
@@ -379,7 +385,7 @@ export class Effects {
     for (let i = 0; i < n; i++) {
       const a = start + ((i + Math.random() * 0.5) / n) * TAU;
       const s = size * between(0.7, 1.2);
-      this.stamps.add("line", at, { tint, size: s, tall: s * 0.3, life, rot: a, fly: [a, from, to * between(0.8, 1.15)], curve: "shrink" });
+      this.stamp("line", at, { tint, size: s, tall: s * 0.3, life, rot: a, fly: [a, from, to * between(0.8, 1.15)], curve: "shrink" });
     }
   }
 
@@ -400,7 +406,14 @@ export class Effects {
   /** 2点を結ぶ光の線 */
   streak(from, to, { tint, width = 0.3, life = 0.22, over = 0 }) {
     const { at, size, rot } = this._seen(from, to);
-    this.stamps.add("line", at, { tint, size: size + over, tall: width, life, rot, curve: "shrink", growX: () => 1 });
+    this.stamps.add("line", at, { tint, size: size + over, tall: width * SIZE, life, rot, curve: "shrink", growX: () => 1 });
+  }
+
+  /** 床の2点を結ぶ、光の帯 */
+  beam(from, to, { tint, width, life }) {
+    const at = from.clone().lerp(to, 0.5).setY(0.04);
+    // 床の絵は、画面と同じく右が -X
+    this.stamps.add("ray", at, { flat: true, tint, size: from.distanceTo(to), tall: width * SIZE, rot: Math.atan2(to.z - from.z, from.x - to.x), life, curve: "shrink", growX: () => 1 });
   }
 
   // ---------------------------------------------------------------- 斬撃・衝撃波
@@ -414,19 +427,24 @@ export class Effects {
    */
   blade(pos, yaw, kind, color, { fromRight = true, size = 1, life = 0.26 } = {}) {
     const { inner, outer } = BLADES[kind];
-    const mat = bladeMaterial((outer - inner) * size);
+    const k = size * SIZE;
+    const mat = bladeMaterial((outer - inner) * k);
     mat.uniforms.tint.value.set(color);
     const mesh = new THREE.Mesh(bladeOf(kind), mat);
     mesh.position.copy(pos);
     mesh.rotation.y = yaw;
     // 左から振ったときは裏返す
-    mesh.scale.set(fromRight ? size : -size, size, size);
+    mesh.scale.set(fromRight ? k : -k, k, k);
     mesh.renderOrder = 8;
     this._put(mesh, "shade", life);
   }
 
-  /** 床を走る衝撃波。radius は広がりきったときの半径 */
-  wave(at, color, { radius = 1, life = 0.42, spikes = 0 } = {}) {
+  /**
+   * 床を走る衝撃波。radius は広がりきったときの半径。
+   * スキルの届く範囲を示すときは、代わりに reach へ実際の半径を渡す（3×3 なら 1.5）
+   */
+  wave(at, color, { radius: loose = 1, reach = null, life = 0.42, spikes = 0 } = {}) {
+    const radius = reach ?? loose * SIZE;
     const mat = waveMaterial(radius, spikes);
     mat.uniforms.tint.value.set(color);
     const mesh = new THREE.Mesh(this.waveGeo, mat);
@@ -439,7 +457,7 @@ export class Effects {
 
   /** 床の印（足元の紋・地割れ） */
   mark(art, at, { size, tint, life = 0.6, spin = 0, fade = 0.35, ...rest }) {
-    this.stamps.add(art, new THREE.Vector3(at.x, 0.035, at.z), { flat: true, curve: "hold", rot: Math.random() * TAU, size, tint, life, spin, fade, ...rest });
+    this.stamp(art, new THREE.Vector3(at.x, 0.035, at.z), { flat: true, curve: "hold", rot: Math.random() * TAU, size, tint, life, spin, fade, ...rest });
   }
 
   _put(obj, kind, life, extra) {
@@ -452,6 +470,7 @@ export class Effects {
   _solid(kind, color) {
     const { geometry, outline } = solidOf(kind, color);
     const g = new THREE.Group();
+    g.scale.setScalar(SIZE);
     for (const [geo, mat] of [[geometry, this.paint], [outline, this.outline]]) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.raycast = () => {};
@@ -497,17 +516,17 @@ export class Effects {
     body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back);
     body.position.copy(from);
     const rot = this._seen(at, from).rot - Math.PI / 2; // 炎の傾きは、画面で見える落ち方に合わせる
-    const riders = tail.map(([art, d, opts]) => [this.stamp(art, from, { life: seconds, curve: "hold", rot, ...opts }), back.clone().multiplyScalar(d)]);
+    const riders = tail.map(([art, d, opts]) => [this.stamp(art, from, { life: seconds, curve: "hold", rot, ...opts }), back.clone().multiplyScalar(d * SIZE)]);
     this._put(body, "drop", seconds, { from, to: at.clone(), trail, trailIn: 0, riders });
   }
 
   /** 床から突き出て、引っ込む */
-  sprout(at, shape, { life = 0.6, size = 1 } = {}) {
+  sprout(at, shape, { life = 0.6 } = {}) {
     const body = this._solid(shape, 0);
     body.position.set(at.x, 0, at.z);
     body.rotation.y = Math.random() * TAU;
-    body.scale.set(size, 0.01, size);
-    this._put(body, "sprout", life, { size });
+    body.scale.y = 0.01;
+    this._put(body, "sprout", life);
   }
 
   // ---------------------------------------------------------------- 文字
@@ -577,7 +596,8 @@ export class Effects {
           break;
         case "sprout": {
           const h = k < 0.25 ? spring(k / 0.25) : k > 0.75 ? 1 - ((k - 0.75) / 0.25) ** 2 : 1;
-          it.obj.scale.set(it.size * (0.7 + 0.3 * Math.min(1, h)), it.size * Math.max(0.01, h), it.size * (0.7 + 0.3 * Math.min(1, h)));
+          const w = SIZE * (0.7 + 0.3 * Math.min(1, h));
+          it.obj.scale.set(w, SIZE * Math.max(0.01, h), w);
           break;
         }
         case "text": {
@@ -625,7 +645,7 @@ export class Effects {
     this.blade(p, 0, "cut", 0xffffff);
     this.wave(p, 0xffffff);
     this.shoot(p, new THREE.Vector3(0, 0.5, 1), "fire", 0xff8a3c);
-    this.stamp("burst", p, { life: 9 });
+    this.stamp("burst", p, { size: 0.5, life: 9 });
     this.stamps.update(0.01);
   }
 
