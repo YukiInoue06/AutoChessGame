@@ -5,7 +5,7 @@
  * 起きた出来事は `onEvent` で外へ流し、見た目（3D/UI）はそれを受けて演出する。
  */
 
-import { buildStats, DamageType, MOVE_DIRS } from "./units.js";
+import { buildStats, DamageType, MOVE_DIRS, WALK } from "./units.js";
 import { cellsOf, chebyshev, covers, dirTo, key, stepToward } from "./board.js";
 import { applyTraits } from "./traits.js";
 
@@ -15,6 +15,8 @@ const MANA_PER_ATTACK = 10;
 const MANA_ON_HIT_CAP = 20;
 /** スキル詠唱で行動が止まる時間 */
 const CAST_LOCK = 0.35;
+/** 道がふさがっているとき、次に道を探し直すまでの時間 */
+const BLOCKED_WAIT = 0.1;
 /**
  * 詠唱直後にマナを得られない時間。
  * これがないと「味方にマナを与える」スキルが自分に還り、無限に連射できてしまう。
@@ -279,17 +281,33 @@ export class BattleEngine {
   }
 
   _moveStep(u, target) {
-    const occ = this.occupancy(u);
-    const occupied = (c, r) => occ.has(key(c, r));
-    const forward = u.team === "player" ? 1 : -1;
-
-    const step = stepToward(u.tile, target.tile, u.range, u.def.move, occupied, forward);
-    if (!step) return;
+    const step = this._findStep(u, target);
+    if (!step) {
+      u.moveCd = BLOCKED_WAIT;
+      return;
+    }
 
     const from = { ...u.tile };
     u.tile = areaOf(u.def, step);
     u.moveCd = u.moveInterval;
     this.onEvent("move", { unit: u, from, to: { ...u.tile } });
+  }
+
+  /** 次の1手を選ぶ。どの敵にも近づけないときだけ null */
+  _findStep(u, target) {
+    const occ = this.occupancy(u);
+    const occupied = (c, r) => occ.has(key(c, r));
+    const forward = u.team === "player" ? 1 : -1;
+    const moves = [{ move: u.def.move, cost: 1 }, WALK];
+    const seek = (foes) => stepToward(u.tile, foes.map((o) => o.tile), u.range, moves, occupied, forward);
+
+    // 挑発した相手へ向かう。囲まれていて近づけないなら、立ち尽くさないように挑発を解く
+    if (u.tauntUid) {
+      const way = seek([target]);
+      if (way.arrives) return way.step;
+      u.tauntUid = null;
+    }
+    return seek(this.units.filter((o) => o.alive && o.team !== u.team)).step;
   }
 
   /**

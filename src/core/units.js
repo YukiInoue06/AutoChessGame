@@ -72,6 +72,13 @@ const MOVE = {
   ninja: { kind: MoveKind.JUMP, dirs: NINJA_OFFSETS, distance: 1 },
 };
 
+/**
+ * どのコマも、自分の動き方では相手に届きにくいときは、1マスずつ歩ける。
+ * 2マス跳ぶコマは偶数マスずれた相手の隣に降りられず、ポーンは後ろの相手に近づけないので、
+ * これがないと立ち尽くしてしまう。cost は、自分の動き何手ぶんと数えるか。
+ */
+export const WALK = { move: MOVE.step1, cost: 3 };
+
 /** ダメージ種別 */
 export const DamageType = { PHYSICAL: "physical", MAGIC: "magic", TRUE: "true" };
 
@@ -134,7 +141,7 @@ export const UNIT_TYPES = {
       distance: 1,
       forwardBias: true,
     },
-    moveText: "前方と左右に1マス（後退はできない）",
+    moveText: "前方と左右に1マス（ふだんは下がらない）",
     skill: {
       name: "昇格",
       text: "クイーンの力に目覚め、攻撃力が永続的に +45% 上昇し最大HPの25%を回復する。",
