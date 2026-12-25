@@ -14,7 +14,7 @@ import { BattleEngine, createUnit } from "./core/battle.js";
 import { Game, Phase } from "./core/game.js";
 import { DamageType, UNIT_TYPES } from "./core/units.js";
 import { PlacementController, isDeployTile } from "./input/placement.js";
-import { isBenchTile } from "./core/board.js";
+import { covers, isBenchTile } from "./core/board.js";
 import { activeTraits } from "./core/traits.js";
 
 import { scoreRun } from "./core/points.js";
@@ -284,7 +284,8 @@ async function enterPrep() {
   if (added) hud.log(`<em>作戦</em> — <b class="ally">${added.name}</b> を選んだ`);
   refreshPrepUI();
   placement.setActive(true);
-  hud.announce(`ラウンド ${game.round}`, "info");
+  if (wave.boss) hud.announce("ボス戦", "danger");
+  else hud.announce(`ラウンド ${game.round}`, "info");
 }
 
 /**
@@ -304,8 +305,7 @@ function placeUnit(view, tile) {
     (v) =>
       v !== view &&
       v.unit.alive &&
-      v.unit.tile.c === tile.c &&
-      v.unit.tile.r === tile.r,
+      covers(v.unit.tile, tile.c, tile.r),
   );
   if (occupant && occupant.unit.team !== "player") {
     view.snapTo(view.unit.tile);
@@ -377,7 +377,7 @@ function refreshPrepUI() {
     label: "バトル開始",
     disabled: fielded === 0,
     hint:
-      `次の相手は <button type="button" class="hintbtn" data-act="enemyInfo">` +
+      `${wave?.boss ? "ボス" : "次の相手"}は <button type="button" class="hintbtn" data-act="enemyInfo">` +
       `${wave?.name ?? "?"}（★${wave?.star ?? 1}）</button> ／ ` +
       `出撃 <b>${fielded}</b>/${game.maxUnits}体（レベル${game.level}）` +
       (fielded === 0 ? ' — <b style="color:#ff6b6b">1体以上を盤に出そう</b>' : ""),
@@ -463,6 +463,8 @@ function handleEvent(type, p) {
           fromRight,
         });
         effects.after(0.05, () => effects.spark(headPos(p.target, 0)));
+        // 巨体のこぶしは、床まで響く
+        if (p.unit.def.boss) effects.impact(p.target.tile, 0xffc98a, 1.3);
       }
       break;
     }
@@ -475,8 +477,12 @@ function handleEvent(type, p) {
       effects.after(delay ?? 0, () => {
         const v = viewOf(unit);
         v?.flash(type === DamageType.MAGIC ? 1.2 : 1);
-        effects.floatingText(headPos(unit, 0.34), String(amount), DAMAGE_COLOR[type] ?? "#fff", {
+        // 大きなコマには一度に何人もの数字が出るので、体の上へ散らす
+        const wide = (unit.tile.size ?? 1) > 1;
+        effects.floatingText(headPos(unit, wide ? -0.3 : 0.34), String(amount), DAMAGE_COLOR[type] ?? "#fff", {
           scale: amount > 200 ? 0.78 : 0.6,
+          spread: wide ? 3 : 1,
+          rise: wide ? 0.7 : 1.1,
         });
       });
       break;
@@ -495,10 +501,10 @@ function handleEvent(type, p) {
     case "death": {
       const v = viewOf(p.unit);
       if (v) {
-        const tile = { ...p.unit.tile };
+        const area = { ...p.unit.tile };
         effects.after(v.hitDelay ?? 0, () => {
           v.die();
-          effects.after(DEATH_TIME * 0.72, () => effects.poof(tile));
+          effects.after(DEATH_TIME * 0.72, () => effects.poof(area));
         });
         if (v.unit.uid === selectedUid) {
           selectedUid = null;
@@ -558,6 +564,13 @@ function handleEvent(type, p) {
           life: 0.9,
         });
       }
+      break;
+    }
+
+    // ボスが地面を叩いた
+    case "quake": {
+      const area = { ...p.unit.tile };
+      effects.after(p.delay, () => effects.quake(area));
       break;
     }
 

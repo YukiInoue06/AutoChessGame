@@ -1,5 +1,5 @@
 /**
- * 全27体（ゴーレム含む）のトゥーン調キャラクター。
+ * 全28体（ミニゴーレムとボスを含む）のトゥーン調キャラクター。
  *
  * 外部モデルは使わず、sculpt.js の部品を骨に貼り付けて作る。
  * 頭を大きくした2頭身で、帽子・武器・マントの形と、ユニット固有色の衣装で見分ける。
@@ -9,7 +9,7 @@
  */
 
 import * as THREE from "three";
-import { colorOf } from "../core/units.js";
+import { colorOf, UNIT_TYPES } from "../core/units.js";
 import { faceBones, skull, flatFace, drawEyes, drawBrows, drawMouths, drawCheeks, drawNose, drawSlit } from "./faces.js";
 import { Sculpt, ball, rbox, tube, lock, loop, soft, shell, lathe, cone, cyl, ring, gem, plate, cloth, withFineness } from "./sculpt.js";
 
@@ -114,6 +114,7 @@ const lampEyes = (s, on, color, { x = 0.056, w = 0.024, h = 0.02, y = -0.005, sl
 
 const VISOR_LAMP = { mine: 0x7fe6ff, foe: 0xff4a30 };
 const RUNE_LAMP = { mine: 0x6af0e0, foe: 0xff5a3a };
+const LAVA_LAMP = { mine: 0xffa53a, foe: 0xffa53a };
 
 /** 口ひげと、口の下から垂れるあごひげ。口は隠さない */
 function beard(s, color, { len = 0.15, wide = 0.074, curl = 0.012 } = {}) {
@@ -1280,6 +1281,73 @@ const CHARACTERS = {
       }
     },
   },
+
+  // ------------------------------------------------------------ ボス
+  // 大きさは、占めるマス（units.js の size）に合わせて UnitView が掛ける
+
+  bossGolem: {
+    attack: "slam", skill: "slam", stance: "fist", trail: "crush", size: 0.98,
+    rig: { leg: 0.17, torso: 0.3, wide: 0.15 },
+    make(s, c) {
+      const deep = darker(c, 0.34);
+      const pale = lighter(c, 0.2);
+      const moss = 0x6f9a4e;
+      const lava = 0xff8a2a;
+      const crystal = 0x59e0e8;
+      /** 岩のひび。光る細い棒を折れ線に並べる */
+      const crack = (bone, z, points) => {
+        for (let i = 1; i < points.length; i++) {
+          const [[x0, y0], [x1, y1]] = [points[i - 1], points[i]];
+          s.add(rbox(Math.hypot(x1 - x0, y1 - y0) + 0.008, 0.013, 0.012, 0.004), bone, lava, [(x0 + x1) / 2, (y0 + y1) / 2, z], { rot: [0, 0, Math.atan2(y1 - y0, x1 - x0)], glow: 0.95, line: false });
+        }
+      };
+
+      // 頭は小さく、肩のあいだに沈める。眉の岩が張り出して、奥で目が光る
+      s.add(rbox(0.22, 0.19, 0.2, 0.05), "head", c, [0, 0.075, 0.05]);
+      s.add(rbox(0.26, 0.06, 0.11, 0.022), "head", deep, [0, 0.135, 0.115], { rot: [0.12, 0, 0] });
+      s.add(rbox(0.2, 0.075, 0.1, 0.03), "head", pale, [0, 0.0, 0.12]);
+      for (const [, k] of SIDES) {
+        s.add(cone(0.036, 0.13, 6), "head", deep, [k * 0.1, 0.19, 0.03], { rot: [-0.2, 0, -k * 0.5] });
+      }
+      lampEyes(s, flatFace(0.152), LAVA_LAMP, { x: 0.056, w: 0.042, h: 0.036, y: -0.072, slant: 0.3 });
+
+      // 胴。胸の核から、ひびが広がる
+      s.add(rbox(0.46, 0.3, 0.32, 0.08), "chest", c, [0, 0.12, 0]);
+      s.add(rbox(0.34, 0.12, 0.1, 0.035), "chest", pale, [0, 0.19, 0.13]);
+      s.add(rbox(0.3, 0.17, 0.24, 0.055), "hips", deep, [0, 0.0, 0]);
+      s.add(rbox(0.2, 0.09, 0.05, 0.02), "hips", c, [0, 0.0, 0.115]);
+      s.add(gem(0.07), "chest", lava, [0, 0.085, 0.158], { glow: 0.95 });
+      s.add(ring(0.078, 0.017, 20), "chest", deep, [0, 0.085, 0.155]);
+      crack("chest", 0.163, [[0.08, 0.07], [0.125, 0.045], [0.14, 0.085], [0.19, 0.06]]);
+      crack("chest", 0.163, [[-0.08, 0.07], [-0.12, 0.095], [-0.15, 0.05], [-0.19, 0.07]]);
+      crack("chest", 0.163, [[0.0, 0.0], [0.02, -0.02]]);
+
+      // 背中の水晶と苔
+      for (const [x, y, z, r, h, rx, rz] of [
+        [0, 0.27, -0.13, 0.062, 0.3, -0.45, 0.05],
+        [0.12, 0.25, -0.13, 0.046, 0.22, -0.5, -0.45],
+        [-0.13, 0.25, -0.12, 0.05, 0.24, -0.4, 0.5],
+        [0.05, 0.16, -0.18, 0.04, 0.18, -1.0, -0.2],
+        [-0.07, 0.15, -0.18, 0.036, 0.16, -1.05, 0.25],
+      ]) s.add(cone(r, h, 6), "chest", crystal, [x, y, z], { rot: [rx, 0, rz], glow: 0.55 });
+      s.add(ball(0.13, 0.04, 0.1), "chest", moss, [0.1, 0.27, -0.02]);
+      s.add(ball(0.08, 0.03, 0.07), "chest", moss, [-0.12, 0.275, 0.04]);
+
+      for (const [n, k] of SIDES) {
+        // 肩は大岩。拳は頭より大きい
+        s.add(rbox(0.23, 0.22, 0.25, 0.065), `arm${n}`, c, [k * 0.045, 0.03, 0]);
+        s.add(rbox(0.17, 0.07, 0.19, 0.028), `arm${n}`, pale, [k * 0.06, 0.13, 0], { rot: [0, 0, -k * 0.22] });
+        s.add(cone(0.042, 0.15, 6), `arm${n}`, k > 0 ? crystal : deep, [k * 0.12, 0.17, -0.02], { rot: [-0.15, 0, -k * 0.5], glow: k > 0 ? 0.55 : 0 });
+        s.add(rbox(0.13, 0.13, 0.14, 0.04), `fore${n}`, deep, [k * 0.02, 0.01, 0]);
+        s.add(rbox(0.23, 0.22, 0.24, 0.06), `hand${n}`, c, [k * 0.025, -0.02, 0.01]);
+        for (const i of [-1, 0, 1]) s.add(rbox(0.062, 0.075, 0.05, 0.016), `hand${n}`, pale, [k * 0.025 + i * 0.07, -0.05, 0.13]);
+        crack(`hand${n}`, 0.133, [[k * 0.025 - 0.08, 0.045], [k * 0.025 - 0.02, 0.025], [k * 0.025 + 0.03, 0.05], [k * 0.025 + 0.085, 0.03]]);
+        s.add(ball(0.06, 0.022, 0.06), `hand${n}`, moss, [k * 0.05, 0.09, -0.03]);
+        s.add(rbox(0.17, 0.16, 0.2, 0.05), `leg${n}`, c, [k * 0.01, -0.075, 0.01]);
+        s.add(rbox(0.2, 0.07, 0.24, 0.028), `leg${n}`, deep, [k * 0.012, -0.155, 0.02]);
+      }
+    },
+  },
 };
 
 // ---------------------------------------------------------------- 陣営の味付け
@@ -1367,7 +1435,9 @@ const CHARACTER_IDS = Object.keys(CHARACTERS);
  * @param {(typeId: string, team: "player"|"enemy") => void} each 1体できるたびに呼ぶ
  */
 export function prepareCharacters(each) {
-  const queue = ["player", "enemy"].flatMap((team) => CHARACTER_IDS.map((id) => [id, team]));
+  const queue = ["player", "enemy"]
+    .flatMap((team) => CHARACTER_IDS.map((id) => [id, team]))
+    .filter(([id, team]) => team === "enemy" || !UNIT_TYPES[id].boss); // ボスは敵としてしか出ない
   // 忙しいままでも少しずつは進むように、待つ時間に上限を付ける
   const idle = window.requestIdleCallback
     ? (fn) => requestIdleCallback(fn, { timeout: 400 })

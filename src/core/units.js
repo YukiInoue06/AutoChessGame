@@ -6,6 +6,7 @@
  *  - family "job":    RPGのジョブ。移動パターンは役割に合わせて自由に設定する
  *  - family "beast":  獣。素早いものと重いものに分かれる
  *  - family "demon":  魔族。魔法寄りで、コストの割に尖った性能
+ * ほかに、雇えない召喚専用のものと、一定のラウンドごとに相手として出るボス（boss: true）がある。
  *
  * 攻撃射程は Chebyshev 距離（キング距離）で判定する。
  */
@@ -89,8 +90,11 @@ export const RARITY = [
 export const RARITY_MAX = RARITY.length - 1;
 /** レアリティの表示情報。未定義なら コモン 扱い */
 export const rarityInfo = (tier) => RARITY[tier] ?? RARITY[1];
+/** ボスの格。枠と宝石はレジェンドのものを使い、名前と色だけ変える */
+const BOSS_RANK = { ...RARITY[5], name: "ボス", color: "#ff7a5c" };
 /** ユニットのレアリティ表示情報 */
-export const rarityOf = (typeId) => rarityInfo(UNIT_TYPES[typeId]?.rarity);
+export const rarityOf = (typeId) =>
+  UNIT_TYPES[typeId]?.boss ? BOSS_RANK : rarityInfo(UNIT_TYPES[typeId]?.rarity);
 
 /**
  * ユニット定義テーブル。
@@ -603,7 +607,7 @@ export const UNIT_TYPES = {
     moveText: "全方向に1マス",
     skill: {
       name: "魔物召喚",
-      text: "隣のマスにゴーレムを呼び出す（同時に2体まで）。上限のときは既存のゴーレムを回復する。",
+      text: "隣のマスにミニゴーレムを呼び出す（同時に2体まで）。上限のときは既存のミニゴーレムを回復する。",
     },
   },
 
@@ -874,7 +878,7 @@ export const UNIT_TYPES = {
     family: "job",
     cost: 0,
     hidden: true,
-    name: "ゴーレム",
+    name: "ミニゴーレム",
     role: "召喚 / 壁",
     glyph: "🗿",
     glyphDark: "🗿",
@@ -892,6 +896,43 @@ export const UNIT_TYPES = {
     moveText: "全方向に1マス",
     skill: { name: "—", text: "スキルを持たない。" },
   },
+
+  // ------------------------------------------------------------ ボス
+  // 雇えない。size マス四方を占め、どのマスからでも攻撃し、どのマスでも攻撃を受ける。
+  // hp / atk は味方6体ぶんの相手として決めてあり、人数に合わせて game.js が増減する
+
+  bossGolem: {
+    id: "bossGolem",
+    traits: [],
+    color: 0x8f8478, // 岩
+    family: "boss",
+    boss: true,
+    size: 2,
+    cost: 0,
+    hidden: true,
+    name: "ゴーレム",
+    role: "巨体 / 2×2マス",
+    glyph: "🗿",
+    glyphDark: "🗿",
+    hp: 7000,
+    atk: 210,
+    attackSpeed: 0.6,
+    range: 1,
+    armor: 45,
+    resist: 35,
+    moveInterval: 1.2,
+    manaMax: 150,
+    manaStart: 0,
+    damageType: DamageType.PHYSICAL,
+    move: MOVE.step1,
+    moveText: "全方向に1マス",
+    passive: { stunResist: 0.5 },
+    auraText: "巨体: 行動不能の時間が半分になる",
+    skill: {
+      name: "大地割り",
+      text: "まわり2マス以内の敵すべてに攻撃力150%の物理ダメージを与え、0.8秒 行動不能にする。",
+    },
+  },
 };
 
 // レアリティと雇用コストは、片方だけ書けばもう片方も揃うようにしておく
@@ -900,7 +941,7 @@ for (const t of Object.values(UNIT_TYPES)) {
   t.cost ??= t.rarity;
 }
 
-/** 編成で選べるユニット（召喚専用は除く） */
+/** 編成で選べるユニット（召喚専用とボスは除く） */
 export const UNIT_IDS = Object.keys(UNIT_TYPES).filter(
   (id) => !UNIT_TYPES[id].hidden,
 );
