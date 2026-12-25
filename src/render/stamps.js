@@ -1,5 +1,5 @@
 /**
- * エフェクトの「絵」。星・炎・煙・ハートなどを、紺の縁取りと塗りだけで描いた判子。
+ * エフェクトの「絵」。星・炎・煙・ハートなどを、細い縁取りと塗りだけで描いた判子。
  *
  * 絵は1枚の画像にまとめておき、出ている判子を全部まとめて1回で描く。
  * なので、乱戦で何十個も飛び散っても、描画の回数は増えない。
@@ -10,17 +10,28 @@
 
 import * as THREE from "three";
 
+/**
+ * 縁の色。塗りの色をそのまま暗くした色にする。
+ * どれも同じ濃い紺で縁取ると、色より線のほうが目立ってしまう。
+ */
+export const LINE_OF = `
+  vec3 lineOf(vec3 paint) { return paint * 0.3 + vec3(0.016, 0.008, 0.022); }`;
+
 /** 画面の文字やバーの縁と同じ、濃い紺 */
 export const INK = 0x1c0c24;
 /** 金の飾りの色 */
 export const GOLD = 0xffd257;
 
-// 赤 = 押すときの色で塗る量 / 緑 = 白へ寄せる量 / 青 = 金へ寄せる量。どれも無ければ縁の紺
+// 赤 = 押すときの色で塗る量 / 緑 = 白へ寄せる量 / 青 = 金へ寄せる量。どれも無ければ縁
 const LINE = "rgb(0,0,0)";
 const BODY = "rgb(255,0,0)";
 const SHADE = "rgb(176,0,0)";
 const CORE = "rgb(255,255,0)";
 const TRIM = "rgb(255,0,255)";
+/** 金で塗るところの縁 */
+const TRIM_LINE = "rgb(0,0,84)";
+/** 縁の太さ。下の絵に書いてある数字に、まとめて掛ける */
+const THIN = 0.55;
 
 const COLS = 6;
 const ROWS = 5;
@@ -56,16 +67,17 @@ const star = (n, outer, inner, turn = 0) =>
 /** 縁取りしてから塗る */
 function shape(ctx, path, fill = BODY, line = 9) {
   if (line) {
-    ctx.strokeStyle = LINE;
-    ctx.lineWidth = line;
+    ctx.strokeStyle = fill === TRIM ? TRIM_LINE : LINE;
+    ctx.lineWidth = line * THIN;
     ctx.stroke(path);
   }
   ctx.fillStyle = fill;
   ctx.fill(path);
 }
-/** 線で描くもの。太い紺の上に、細い色を重ねる */
+/** 線で描くもの。太い縁の上に、細い色を重ねる */
 function wire(ctx, path, width, fill = BODY, line = 8) {
-  for (const [w, c] of [[width + line, LINE], [width, fill]]) {
+  for (const [w, c] of [[line && width + line * THIN, fill === TRIM ? TRIM_LINE : LINE], [width, fill]]) {
+    if (!w) continue;
     ctx.strokeStyle = c;
     ctx.lineWidth = w;
     ctx.stroke(path);
@@ -249,7 +261,7 @@ const ARTS = {
   /** 光の帯。左が根元で、右の先がとがる。引き伸ばして使う */
   ray(ctx) {
     const band = (h, tip) => poly([[-50, -h], [tip - 22, -h], [tip, 0], [tip - 22, h], [-50, h]]);
-    shape(ctx, band(44, 50), LINE, 0);
+    shape(ctx, band(39, 47), TRIM_LINE, 0);
     shape(ctx, band(35, 44), TRIM, 0);
     shape(ctx, band(26, 38), BODY, 0);
     shape(ctx, band(13, 28), CORE, 0);
@@ -269,7 +281,7 @@ const ARTS = {
   /** 地割れ */
   crack(ctx) {
     const legs = [[0.1, 47], [0.95, 36], [1.75, 45], [2.6, 34], [3.35, 46], [4.2, 38], [5.0, 44], [5.75, 33]];
-    for (const [grow, fill] of [[1, LINE], [0.55, BODY]]) {
+    for (const [grow, fill] of [[1, LINE], [0.7, BODY]]) {
       const p = new Path2D();
       for (const [a, r] of legs) {
         const at = (d, off) => [Math.cos(a + off) * d, Math.sin(a + off) * d];
@@ -339,7 +351,6 @@ const material = () =>
   new THREE.ShaderMaterial({
     uniforms: {
       atlas: { value: drawAtlas() },
-      ink: { value: new THREE.Color(INK) },
       gold: { value: new THREE.Color(GOLD) },
     },
     transparent: true,
@@ -377,21 +388,22 @@ const material = () =>
       }`,
     fragmentShader: `
       uniform sampler2D atlas;
-      uniform vec3 ink;
       uniform vec3 gold;
       varying vec2 vUv;
       varying vec2 vAt;
       varying float vHollow;
       varying vec4 vTint;
+      ${LINE_OF}
       void main() {
         vec4 t = texture2D(atlas, vUv);
         float r = length(vAt);
         if (t.a < 0.02 || r < vHollow) discard;
-        vec3 paint = mix(ink, vTint.rgb, t.r);
+        vec3 line = lineOf(vTint.rgb);
+        vec3 paint = mix(line, vTint.rgb, t.r);
         paint = mix(paint, gold, t.b);
         paint = mix(paint, mix(vTint.rgb, vec3(1.0), 0.86), t.g);
         // 抜けた穴の内側にも縁を付ける
-        paint = mix(paint, ink, vHollow > 0.0 ? 1.0 - smoothstep(vHollow + 0.03, vHollow + 0.06, r) : 0.0);
+        paint = mix(paint, line, vHollow > 0.0 ? 1.0 - smoothstep(vHollow + 0.015, vHollow + 0.04, r) : 0.0);
         gl_FragColor = vec4(paint, t.a * vTint.a);
         #include <colorspace_fragment>
       }`,
@@ -440,7 +452,7 @@ export class Stamps {
    * @param {(k: number) => number} [o.growX] 幅だけ別の伸び方にするとき。高さは growY
    * @returns {object|null} 出した判子。x, y, z を書き換えると、ほかのものに付いて動かせる
    */
-  add(art, at, { tint = 0xffffff, size = 0.5, tall = size, life = 0.3, rot = 0, spin = 0, vel = null, gravity = 0, drag = 0, fly = null, curve = "bloom", hollow = false, flat = false, near = 0.9, fade = 0, growX = null, growY = null } = {}) {
+  add(art, at, { tint = 0xffffff, size = 0.5, tall = size, life = 0.3, rot = 0, spin = 0, vel = null, gravity = 0, drag = 0, fly = null, curve = "bloom", hollow = false, flat = false, near = 0.9, fade = 0.35, growX = null, growY = null } = {}) {
     if (this.live.length >= MAX) return null;
     const stamp = {
       art: ART_IDS[art], x: at.x, y: at.y, z: at.z, tint, size, tall, life, rot, spin,
