@@ -41,6 +41,7 @@ export class Hud {
     onStart,
     onSpeedToggle,
     onHelp,
+    onOptions,
     onShop,
     onEnemyInfo = () => {},
     onBenchToggle = () => {},
@@ -68,7 +69,7 @@ export class Hud {
       btnStart: $("btnStart"),
       btnSpeed: $("btnSpeed"),
       btnTraits: $("btnTraits"),
-      btnSound: $("btnSound"),
+      btnOptions: $("btnOptions"),
       btnHelp: $("btnHelp"),
       logPanel: $("logPanel"),
       logList: $("logList"),
@@ -91,6 +92,7 @@ export class Hud {
     this.el.btnSpeed.addEventListener("click", () => onSpeedToggle());
     this.el.btnTraits.addEventListener("click", () => this.toggleTraits());
     this.el.btnHelp.addEventListener("click", () => onHelp());
+    this.el.btnOptions.addEventListener("click", () => onOptions());
     this.el.btnShop.addEventListener("click", () => onShop());
     this.el.btnBench.addEventListener("click", () => onBenchToggle());
     this._setupSound();
@@ -560,15 +562,9 @@ export class Hud {
    * 音の配線。
    *   - 最初に触れたときに AudioContext を作る（自動再生規制のため）
    *   - 押せるものはすべて委譲でタップ音を鳴らす（data-sfx で音を変えられる）
-   *   - 音のボタンで BGM+SE → SEのみ → 消音 と切り替える
    */
   _setupSound() {
-    const btn = this.el.btnSound;
-    if (!this.sound) {
-      if (btn) btn.hidden = true;
-      return;
-    }
-
+    if (!this.sound) return;
     this.sound.bindUnlock();
     this.sound.bindVisibility();
 
@@ -584,26 +580,6 @@ export class Hud {
       },
       { capture: true },
     );
-
-    const LABEL = {
-      all: { icon: "soundAll", title: "音: BGM + 効果音" },
-      se: { icon: "soundSe", title: "音: 効果音のみ" },
-      off: { icon: "soundOff", title: "音: 消音" },
-    };
-    const paint = () => {
-      const l = LABEL[this.sound.mode] ?? LABEL.all;
-      btn.innerHTML = glyph(l.icon);
-      btn.title = `${l.title}（押すと切替）`;
-      btn.setAttribute("aria-label", l.title);
-    };
-    btn.dataset.sfx = "off"; // 切替後の状態が分かるよう、押した音は下で鳴らす
-    btn.addEventListener("click", () => {
-      this.sound.unlock();
-      this.sound.cycleMode();
-      paint();
-      this.sound.sfx("tap");
-    });
-    paint();
   }
 
   /** 効果音。音が無効なら何も起きない */
@@ -785,7 +761,11 @@ export class Hud {
             resolve(kind);
           });
         }
-        // 遊びかたは同じオーバーレイを使うので、閉じたらホームを描き直す
+        // オプションと遊びかたは同じオーバーレイを使うので、閉じたらホームを描き直す
+        this._on(p.querySelector('[data-act="options"]'), "click", async () => {
+          await this.showOptions();
+          render("none");
+        });
         this._on(p.querySelector('[data-act="help"]'), "click", () =>
           this.showHelp({ onClose: () => render("none") }),
         );
@@ -990,6 +970,80 @@ export class Hud {
     this._on(p.querySelector('[data-act="close"]'), "click", () => this.closeOverlay());
   }
 
+  /**
+   * オプション。BGM と SE の音量を変える。変えたぶんは、その場で聞こえる。
+   * @returns {Promise<void>} 閉じたら解決する
+   */
+  showOptions() {
+    const row = (kind, name) => `
+      <div class="volume" data-kind="${kind}">
+        <button class="btn btn--ghost volume__mute" data-sfx="off" aria-label="${name} を消す"></button>
+        <span class="volume__name">${name}</span>
+        <div class="volume__slider">
+          <input type="range" min="0" max="100" step="5" aria-label="${name} の音量" />
+          <span class="gauge"><span class="gauge__fill"></span></span>
+          <span class="volume__knob"></span>
+        </div>
+        <span class="volume__value"></span>
+      </div>`;
+    const p = this._openOverlay(`
+      <h2>オプション</h2>
+      <div class="volumes">${row("bgm", "BGM")}${row("se", "SE")}</div>
+      <div class="overlay__actions">
+        <button class="btn btn--primary" data-act="close">閉じる</button>
+      </div>
+    `, "options");
+    for (const el of p.querySelectorAll(".volume")) this._setupVolume(el);
+    this._on(p.querySelector('[data-act="close"]'), "click", () => this.closeOverlay());
+    // 開いたままほかの画面に変わったときも、待っている側を進める
+    return new Promise((resolve) => this._overlaySignal.addEventListener("abort", () => resolve()));
+  }
+
+  /** 音量の1行。絵を押すと消え、もう一度押すと元の大きさに戻る */
+  _setupVolume(el) {
+    const { sound } = this;
+    const { kind } = el.dataset;
+    const [mute, slider, input, gauge, value] = ["volume__mute", "volume__slider", "volume__slider input", "gauge", "volume__value"].map((name) => el.querySelector(`.${name}`));
+    let last = sound.volume[kind] || 100; // 消す前の大きさ
+    const paint = () => {
+      const now = sound.volume[kind];
+      if (now) last = now;
+      input.value = value.textContent = now;
+      el.style.setProperty("--at", now / 100);
+      el.dataset.off = now === 0;
+      mute.innerHTML = glyph(now === 0 ? "soundOff" : now <= 50 ? "soundLow" : "soundLoud");
+      mute.setAttribute("aria-pressed", now === 0);
+    };
+    const set = (next) => {
+      if (next === sound.volume[kind]) return;
+      sound.setVolume(kind, next);
+      paint();
+    };
+    // BGM は鳴り続けているが、SE は鳴らしてみないと大きさが分からない
+    const preview = () => kind === "se" && this.se("select");
+
+    this._on(mute, "click", () => {
+      set(sound.volume[kind] ? 0 : last);
+      preview();
+    });
+    // 指ではつまみを正確に狙えないので、バーのどこに触れても、そこから動かせるようにする
+    const follow = (e) => {
+      const { left, width } = gauge.getBoundingClientRect();
+      set(Math.round(clamp01((e.clientX - left) / width) * 20) * 5);
+    };
+    this._on(slider, "pointerdown", (e) => {
+      if (!e.isPrimary || e.button) return;
+      slider.setPointerCapture(e.pointerId);
+      follow(e);
+    });
+    this._on(slider, "pointermove", (e) => slider.hasPointerCapture(e.pointerId) && follow(e));
+    this._on(slider, "lostpointercapture", preview);
+    // キーボードと読み上げソフトからは、中の input を動かす
+    this._on(input, "input", () => set(+input.value));
+    this._on(input, "change", preview);
+    paint();
+  }
+
   /** 遊びかた（いつでも閉じられる） */
   /** @param {{onClose?: () => void}} opts 閉じたあとに別の画面へ戻したいとき用 */
   showHelp({ onClose = null } = {}) {
@@ -1013,7 +1067,7 @@ export class Hud {
         <li><b>「次の相手は ◯◯」</b> — 押すと相手の編成と、相手側で発動している特性が出ます</li>
         <li><b>ホイール / 2本指ピンチ</b> — ズーム（盤の向きは固定です）</li>
         <li><kbd>Space</kbd> — バトル開始 / 速度切替</li>
-        <li><b>${glyph("soundAll")}</b> — 押すたびに BGM+効果音 → 効果音のみ → 消音 と切り替わります</li>
+        <li><b>${glyph("gear")}</b> — BGM と SE の音量を変えられます。開いているあいだ、戦いは止まります</li>
       </ul>
       <h3>ショップとレベル</h3>
       <ul class="helplist">

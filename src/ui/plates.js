@@ -182,6 +182,7 @@ export function installPlates(root = document.documentElement) {
   set("frame-slim", slimFrame("rgba(15,20,34,.84)"));
   set("frame-slim-solid", slimFrame("#121728"));
   set("frame-gauge", gaugeFrame());
+  set("knob", svg(40, stud(20, 20, 14.5, "#ff4b62")));
   set("badge-level", emblem("", "#3f7cf0"));
   set("frame-choice", choiceFrame(false));
   set("frame-choice-on", choiceFrame(true));

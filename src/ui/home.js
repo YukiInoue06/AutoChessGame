@@ -5,6 +5,7 @@
  * 時刻はすべて styles.css の「ホーム画面」にあり、--t を起点に数える。
  */
 
+import { glyph } from "./emblems.js";
 import { lettering } from "./verdict.js";
 
 /** 飾りの絵は同じ枠で描いて重ね、それぞれ別に動かす */
@@ -126,6 +127,7 @@ export function homeScreen({ best, points, learned, gained, intro }) {
   return `
     <div class="home" data-intro="${intro}">
       <div class="home__bar">
+        <button class="btn btn--ghost home__options" data-act="options" title="オプション" aria-label="オプション">${glyph("gear")}</button>
         <div class="home__stat">
           <span class="home__statLabel">自己ベスト</span>
           <span class="home__statValue">${best > 0 ? `R${best}` : "—"}</span>

@@ -67,6 +67,7 @@ let selectedUid = null;
 let inspectorTimer = 0;
 let busy = false; // オーバーレイ表示中などの入力ロック
 let slowMotion = false; // 決着の瞬間だけ、ゆっくり見せる
+let paused = false; // オプションを開いているあいだは、戦いを止める
 const verdict = new Verdict();
 /** ランが終わった（ゲームオーバー）ことをホームのループへ伝える */
 let endRun = null;
@@ -84,6 +85,7 @@ const hud = new Hud({
   onStart: () => beginBattle(),
   onSpeedToggle: () => cycleSpeed(),
   onHelp: () => hud.showHelp(),
+  onOptions: () => openOptions(),
   onShop: () => openShop(),
   onEnemyInfo: () => hud.showEnemyInfo(wave),
   onBenchToggle: () => toggleBench(),
@@ -110,6 +112,14 @@ async function openShop({ first = false } = {}) {
     placement.setActive(true);
     refreshPrepUI();
   }
+}
+
+/** オプションを開く。閉じるまで、戦いも盤の動きも止めておく */
+async function openOptions() {
+  if (busy) return;
+  busy = paused = true;
+  await hud.showOptions();
+  busy = paused = false;
 }
 
 const placement = new PlacementController(stage, {
@@ -811,7 +821,7 @@ let last = performance.now();
 function frame(now) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const speed = phase === Phase.BATTLE ? SPEEDS[speedIndex] : slowMotion ? 0.3 : 1;
+  const speed = paused ? 0 : phase === Phase.BATTLE ? SPEEDS[speedIndex] : slowMotion ? 0.3 : 1;
   const dt = realDt * speed;
   elapsed += dt;
 
