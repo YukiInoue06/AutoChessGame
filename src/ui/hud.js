@@ -23,6 +23,7 @@ import {
   XP_BUY_COST,
   XP_BUY_AMOUNT,
   shopOddsFor,
+  BOSS_EVERY,
 } from "../core/game.js";
 import { homeScreen } from "./home.js";
 import { emblem, gem, glyph } from "./emblems.js";
@@ -489,7 +490,9 @@ export class Hud {
       <div class="shop__head">
         <h2>次の相手</h2>
         <p class="shop__sub">
-          <b style="color:#ff6b6b">${wave.name}</b> ・ ★${wave.star} ・ ${wave.units.length}体
+          <b style="color:#ff6b6b">${wave.name}</b> ・ ★${wave.star} ・ ${
+            wave.boss ? "ボス" : `${wave.units.length}体`
+          }
         </p>
       </div>
       <h3>発動している特性${active.length ? "" : " — なし"}</h3>
@@ -1044,6 +1047,7 @@ export class Hud {
         <li>物理ダメージは防御、魔法ダメージは魔法防御で軽減されます</li>
         <li>チェスのコマは本家どおりの動き方、RPGジョブは役割に合わせた動き方をします</li>
         <li>40秒経過で<b>サドンデス</b>。全員がじわじわ削られます</li>
+        <li><b>${BOSS_EVERY}ラウンドごと</b>の相手は、2×2マスを占める<b>ボス</b>です。4マスのどこからでも攻撃してきますが、こちらの攻撃もどのマスにでも当たります</li>
       </ul>
       <h3>ポイント</h3>
       <ul class="helplist">
@@ -1521,6 +1525,7 @@ const HELP_RULES = [
   { icon: "chain", color: "#8a5cf0", name: "特性", text: "盤の顔ぶれでバフが発動。特性名を押すと効果が出る" },
   { icon: "flag", color: "#d9a02c", name: "作戦", text: "最初と R6/R12/R18 で1つ選ぶ。効果は最後まで続き、積み重なる" },
   { icon: "swords", color: "#e0475a", name: "バトル", text: "自動で戦闘。負けるとライフが1減り、0でゲームオーバー" },
+  { icon: "crown", color: "#ff7a5c", name: "ボス戦", text: `${BOSS_EVERY}ラウンドごとに、大きなボスが1体で現れる` },
 ];
 const helpRule = ({ icon, color, name, text }) => `
   <li style="--hue:${color}">${emblem(icon, color)}<b>${name}</b><span>${text}</span></li>`;

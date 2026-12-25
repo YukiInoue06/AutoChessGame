@@ -6,7 +6,7 @@
  */
 
 import { buildStats, DamageType } from "./units.js";
-import { chebyshev, key, stepToward } from "./board.js";
+import { cellsOf, chebyshev, covers, dirTo, key, stepToward } from "./board.js";
 import { applyTraits } from "./traits.js";
 
 /** 通常攻撃1回で得られるマナ */
@@ -32,6 +32,9 @@ const HARD_TIMEOUT = 70;
 
 let uidSeq = 1;
 
+/** そのユニットが tile に立ったときに占める範囲。2マス以上のものにだけ size を付ける */
+const areaOf = (def, { c, r }) => (def.size > 1 ? { c, r, size: def.size } : { c, r });
+
 /**
  * 戦闘用のユニット実体を作る。
  * @param {{typeId:string, team:'player'|'enemy', tile:{c:number,r:number}, star?:number, power?:number}} spec
@@ -44,8 +47,8 @@ export function createUnit(spec) {
     typeId: spec.typeId,
     def: s.type,
     star: s.star,
-    tile: { ...spec.tile },
-    homeTile: { ...spec.tile },
+    tile: areaOf(s.type, spec.tile),
+    homeTile: areaOf(s.type, spec.tile),
 
     maxHp: s.maxHp,
     hp: s.maxHp,
@@ -125,7 +128,7 @@ export class BattleEngine {
     const map = new Map();
     for (const u of this.units) {
       if (!u.alive || u === exclude) continue;
-      map.set(key(u.tile.c, u.tile.r), u);
+      for (const t of cellsOf(u.tile)) map.set(key(t.c, t.r), u);
     }
     return map;
   }
@@ -282,7 +285,7 @@ export class BattleEngine {
     if (!step) return;
 
     const from = { ...u.tile };
-    u.tile = { c: step.c, r: step.r };
+    u.tile = areaOf(u.def, step);
     u.moveCd = u.moveInterval;
     this.onEvent("move", { unit: u, from, to: { ...u.tile } });
   }
@@ -382,6 +385,7 @@ export class BattleEngine {
   /** 行動不能にする */
   _stun(u, duration) {
     if (!u.alive) return;
+    duration *= 1 - (u.def.passive?.stunResist ?? 0);
     u.stunUntil = Math.max(u.stunUntil, this.time + duration);
     this.onEvent("stun", { unit: u, duration });
   }
@@ -407,12 +411,13 @@ export class BattleEngine {
   /** 指定マスの周囲で空いているマスを探す */
   freeTileNear(tile, { maxRing = 2 } = {}) {
     const occ = this.occupancy();
+    const wide = (tile.size ?? 1) - 1;
     for (let ring = 1; ring <= maxRing; ring++) {
-      for (let dc = -ring; dc <= ring; dc++) {
-        for (let dr = -ring; dr <= ring; dr++) {
-          if (Math.max(Math.abs(dc), Math.abs(dr)) !== ring) continue;
+      for (let dc = -ring; dc <= ring + wide; dc++) {
+        for (let dr = -ring; dr <= ring + wide; dr++) {
           const c = tile.c + dc;
           const r = tile.r + dr;
+          if (chebyshev({ c, r }, tile) !== ring) continue;
           if (c < 0 || c > 7 || r < 0 || r > 7) continue;
           if (!occ.has(key(c, r))) return { c, r };
         }
@@ -484,6 +489,17 @@ function nameTag(u) {
 // -------------------------------------------------------------------- 技定義
 
 const SKILLS = {
+  /** 大地割り: 体のまわり2マスをまとめて叩き、足を止める */
+  bossGolem(engine, u) {
+    const dmg = engine.effectiveAtk(u) * 1.5;
+    engine.onEvent("quake", { unit: u, delay: 0.12 });
+    for (const o of engine.units) {
+      if (!o.alive || o.team === u.team || chebyshev(o.tile, u.tile) > 2) continue;
+      engine._applyDamage(o, dmg, DamageType.PHYSICAL, u, { delay: 0.14 });
+      engine._stun(o, 0.8);
+    }
+  },
+
   /** 昇格: 攻撃力永続+45%、最大HPの25%回復 */
   pawn(engine, u) {
     u.atkMulPerm += 0.45;
@@ -500,9 +516,10 @@ const SKILLS = {
     const occ = engine.occupancy(u);
     let bestTile = null;
     let bestD = Infinity;
-    for (let dc = -1; dc <= 1; dc++) {
-      for (let dr = -1; dr <= 1; dr++) {
-        if (!dc && !dr) continue;
+    const wide = victim.tile.size ?? 1;
+    for (let dc = -1; dc <= wide; dc++) {
+      for (let dr = -1; dr <= wide; dr++) {
+        if (covers(victim.tile, victim.tile.c + dc, victim.tile.r + dr)) continue;
         const c = victim.tile.c + dc;
         const r = victim.tile.r + dr;
         if (c < 0 || c > 7 || r < 0 || r > 7) continue;
@@ -530,6 +547,7 @@ const SKILLS = {
   /** 聖光十字: 対象の斜め4方向の直線上の敵をまとめて焼く */
   bishop(engine, u, target) {
     const hit = new Set([target]);
+    const wide = (target.tile.size ?? 1) - 1; // 大きな相手からは、四隅から先へ伸びる
     for (const [dc, dr] of [
       [1, 1],
       [1, -1],
@@ -537,12 +555,10 @@ const SKILLS = {
       [-1, -1],
     ]) {
       for (let s = 1; s < 8; s++) {
-        const c = target.tile.c + dc * s;
-        const r = target.tile.r + dr * s;
+        const c = target.tile.c + (dc > 0 ? wide : 0) + dc * s;
+        const r = target.tile.r + (dr > 0 ? wide : 0) + dr * s;
         if (c < 0 || c > 7 || r < 0 || r > 7) break;
-        const o = engine.units.find(
-          (x) => x.alive && x.tile.c === c && x.tile.r === r,
-        );
+        const o = engine.units.find((x) => x.alive && covers(x.tile, c, r));
         if (o && o.team !== u.team) hit.add(o);
       }
     }
@@ -731,7 +747,7 @@ const SKILLS = {
     });
   },
 
-  /** 魔物召喚: ゴーレムを呼ぶ（同時に2体まで。上限なら回復して立て直す） */
+  /** 魔物召喚: ミニゴーレムを呼ぶ（同時に2体まで。上限なら回復して立て直す） */
   summoner(engine, u) {
     const mine = engine.units.filter(
       (o) => o.alive && o.summoned && o.ownerUid === u.uid,
@@ -776,18 +792,19 @@ const SKILLS = {
 
   /** 串刺し: 対象とその奥の敵を貫く */
   guardian(engine, u, target) {
-    const dc = Math.sign(target.tile.c - u.tile.c);
-    const dr = Math.sign(target.tile.r - u.tile.r);
+    const { dc, dr } = dirTo(u.tile, target.tile);
     const dmg = engine.effectiveAtk(u) * 1.9;
 
-    const hit = [target];
+    // 相手の体を抜けた先から2マス
+    const { size = 1 } = target.tile;
+    const exit = (from, at, dir) => (dir > 0 ? at + size - 1 : dir < 0 ? at : from);
+    const from = { c: exit(u.tile.c, target.tile.c, dc), r: exit(u.tile.r, target.tile.r, dr) };
+    const hit = new Set([target]);
     for (let i = 1; i <= 2; i++) {
-      const c = target.tile.c + dc * i;
-      const r = target.tile.r + dr * i;
-      const o = engine.units.find(
-        (x) => x.alive && x.team !== u.team && x.tile.c === c && x.tile.r === r,
-      );
-      if (o) hit.push(o);
+      const c = from.c + dc * i;
+      const r = from.r + dr * i;
+      const o = engine.units.find((x) => x.alive && x.team !== u.team && covers(x.tile, c, r));
+      if (o) hit.add(o);
     }
     engine.onEvent("thrust", { unit: u, target, dir: { dc, dr } });
     for (const o of hit) {
@@ -814,8 +831,7 @@ const SKILLS = {
 
   /** 熊掌一撃: 正面3マスを薙ぎ、短く行動不能にする */
   bear(engine, u, target) {
-    const dc = Math.sign(target.tile.c - u.tile.c);
-    const dr = Math.sign(target.tile.r - u.tile.r);
+    const { dc, dr } = dirTo(u.tile, target.tile);
     const dmg = engine.effectiveAtk(u) * 2.0;
     // 正面と、その左右
     const spots = [
@@ -826,7 +842,7 @@ const SKILLS = {
     engine.onEvent("impact", { tile: target.tile, color: 0xc8945e, radius: 1.5 });
     for (const o of engine.units) {
       if (!o.alive || o.team === u.team) continue;
-      if (!spots.some((s) => s.c === o.tile.c && s.r === o.tile.r)) continue;
+      if (!spots.some((s) => covers(o.tile, s.c, s.r))) continue;
       engine._applyDamage(o, dmg, DamageType.PHYSICAL, u, { delay: 0.14 });
       engine._stun(o, 1.2);
     }

@@ -1244,6 +1244,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .unitsheet__rarity { font-weight: 800; color: var(--rarity, var(--muted)); }
 .unitsheet__rarity .glyph { margin-right: 3px; }
 .unitsheet__traits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.unitsheet__traits:empty { display: none; }
 
 /* 上の帯と同じ、金の見出しと大きな数。横3つを2段に並べる */
 .unitsheet__stats {

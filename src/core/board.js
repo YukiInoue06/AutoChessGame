@@ -31,9 +31,40 @@ export const inBounds = (c, r) => c >= 0 && c < SIZE && r >= 0 && r < SIZE;
 export const key = (c, r) => r * SIZE + c;
 export const fromKey = (k) => ({ c: k % SIZE, r: Math.floor(k / SIZE) });
 
-/** キング距離（斜めも1として数える）。射程判定に使う */
+/*
+ * コマの占める範囲。普通のコマは1マスで {c, r}、ボスのような大きなコマは
+ * {c, r, size} と書き、(c, r) から +c・+r の向きへ size×size マスを占める。
+ */
+
+/** その範囲が (c, r) のマスを占めているか */
+export const covers = (area, c, r) => {
+  const n = area.size ?? 1;
+  return c >= area.c && c < area.c + n && r >= area.r && r < area.r + n;
+};
+
+/** 範囲が占めるマスの一覧 */
+export const cellsOf = ({ c, r, size = 1 }) =>
+  Array.from({ length: size * size }, (_, i) => ({ c: c + (i % size), r: r + Math.floor(i / size) }));
+
+/** 1つの軸で見た、2つの範囲のあいだ。重なっていれば 0、b が先なら正 */
+const gap = (a, an, b, bn) => (b >= a + an ? b - (a + an - 1) : a >= b + bn ? b + bn - 1 - a : 0);
+
+/** a から見た b の向き。各軸 -1 / 0 / 1 */
+export const dirTo = (a, b) => ({
+  dc: Math.sign(gap(a.c, a.size ?? 1, b.c, b.size ?? 1)),
+  dr: Math.sign(gap(a.r, a.size ?? 1, b.r, b.size ?? 1)),
+});
+
+/**
+ * キング距離（斜めも1として数える）。射程判定に使う。
+ * 大きなコマは、占めるマスのうち相手にいちばん近いマスから測る。
+ * なので、どのマスに隣り合っても攻撃が届き、向こうもどのマスからでも攻撃できる。
+ */
 export const chebyshev = (a, b) =>
-  Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+  Math.max(
+    Math.abs(gap(a.c, a.size ?? 1, b.c, b.size ?? 1)),
+    Math.abs(gap(a.r, a.size ?? 1, b.r, b.size ?? 1)),
+  );
 
 /** マス名（a1 〜 h8）。ログ表示用 */
 export const tileName = (t) =>
@@ -96,8 +127,8 @@ function isStraightPathClear(from, to, isBlocked) {
  * 目標マスの「射程内」に入れる最短経路を幅優先探索し、最初の1手を返す。
  * 到達不能なら、目標に最も近づける1手を返す（それも無ければ null）。
  *
- * @param {{c:number,r:number}} start
- * @param {{c:number,r:number}} goal 敵ユニットのいるマス
+ * @param {{c:number,r:number,size?:number}} start 大きなコマは、体ごと入れる場所だけを通る
+ * @param {{c:number,r:number,size?:number}} goal 敵ユニットのいる範囲
  * @param {number} range 攻撃射程（Chebyshev）
  * @param {object} move ユニット定義の move
  * @param {(c:number,r:number)=>boolean} occupied 盤面の占有判定（start は false 扱いで渡すこと）
@@ -105,7 +136,12 @@ function isStraightPathClear(from, to, isBlocked) {
  * @returns {{c:number,r:number}|null}
  */
 export function stepToward(start, goal, range, move, occupied, forward = 1) {
-  const isBlocked = (c, r) => (c === goal.c && r === goal.r) || occupied(c, r);
+  const size = start.size ?? 1;
+  const taken = (c, r) => covers(goal, c, r) || occupied(c, r);
+  const isBlocked =
+    size === 1
+      ? taken
+      : (c, r) => cellsOf({ c, r, size }).some((t) => !inBounds(t.c, t.r) || taken(t.c, t.r));
 
   const startK = key(start.c, start.r);
   const prevMove = new Map(); // 到達マス -> 最初の1手
@@ -128,7 +164,7 @@ export function stepToward(start, goal, range, move, occupied, forward = 1) {
       const step = firstMove ?? next; // 経路の最初の1手を引き継ぐ
       prevMove.set(k, step);
 
-      const d = chebyshev(next, goal);
+      const d = chebyshev(size === 1 ? next : { ...next, size }, goal);
       if (d <= range) return step; // 射程内に入れた
 
       if (d < bestDist) {

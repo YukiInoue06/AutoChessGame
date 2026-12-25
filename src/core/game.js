@@ -102,6 +102,16 @@ const ENEMY_SCRIPT = [
   },
 ];
 
+/** この回数ごとに、軍勢のかわりにボスが1体で出る */
+export const BOSS_EVERY = 10;
+const isBossRound = (round) => round % BOSS_EVERY === 0;
+/** 出てくる順。最後まで行ったら最初に戻る */
+const BOSSES = ["bossGolem"];
+/** ボスの hp / atk を決めたときの、こちらの人数 */
+const BOSS_BASE_SQUAD = 6;
+/** 2回目からは、出るたびにこの倍率をかける。1体に強さが集まるので、軍勢と同じ伸びでは硬くなりすぎる */
+const BOSS_GROWTH = 0.9;
+
 const LATE_NAMES = [
   "深淵の遠征軍",
   "銀嶺の異端者",
@@ -668,6 +678,19 @@ export class Game {
     const star = this.round >= 22 ? 3 : this.round >= 13 ? 2 : 1;
     if (star > 1) power /= Math.pow(1.35, star - 1); // ★の跳ね上がりを一部相殺
     power *= this.enemyPowerMul; // 作戦で相手を弱められる
+
+    if (isBossRound(this.round)) {
+      const nth = this.round / BOSS_EVERY - 1;
+      const typeId = BOSSES[nth % BOSSES.length];
+      return {
+        name: UNIT_TYPES[typeId].name,
+        // 1体で全員を相手にするので、人数が増えたぶんは強さで補う
+        power: ((power * this.maxUnits) / BOSS_BASE_SQUAD) * BOSS_GROWTH ** nth,
+        star,
+        boss: true,
+        units: [{ typeId, star, tile: { c: 3, r: ENEMY_ROWS[0] } }],
+      };
+    }
 
     const cols = [3, 4, 2, 5, 1, 6, 0, 7];
     let rangedI = 0;

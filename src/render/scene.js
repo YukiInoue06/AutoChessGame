@@ -11,6 +11,7 @@ import {
   BENCH_TILES,
   isBenchTile,
 } from "../core/board.js";
+import { covers } from "../core/board.js";
 import { buildArena, masonryTexture, speckle, GROUND_Y } from "./arena.js";
 
 export const TILE = 1;
@@ -27,9 +28,11 @@ export const BENCH_Z = -(SIZE / 2) * TILE - 1.15;
 
 /** 盤上（またはベンチ）の座標 -> ワールド座標 */
 export function worldOf(tile, y = 0) {
-  const x = (tile.c - (SIZE - 1) / 2) * TILE;
+  // 大きなコマの範囲（size 付き）なら、その真ん中
+  const mid = ((tile.size ?? 1) - 1) / 2;
+  const x = (tile.c + mid - (SIZE - 1) / 2) * TILE;
   if (isBenchTile(tile)) return new THREE.Vector3(x, y, BENCH_Z);
-  return new THREE.Vector3(x, y, (tile.r - (SIZE - 1) / 2) * TILE);
+  return new THREE.Vector3(x, y, (tile.r + mid - (SIZE - 1) / 2) * TILE);
 }
 
 /** 外壁の上にのぞく夕暮れの空 */
@@ -348,7 +351,7 @@ export async function createStage(canvas, report) {
       const view = o.userData.unitRoot;
       const u = view?.unit;
       if (!u?.alive || !u.tile) continue;
-      if (u.tile.c === tile.c && u.tile.r === tile.r) return view;
+      if (covers(u.tile, tile.c, tile.r)) return view;
     }
     return null;
   }

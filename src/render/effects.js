@@ -323,22 +323,37 @@ export class Effects {
 
   /** 退場の煙。丸い雲がふくらんで、しぼんで消える */
   poof(tile) {
-    const p = worldOf(tile, 0.18);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + Math.random();
+    const { size = 1 } = tile;
+    this._puffs(worldOf(tile, 0.18 * size), { n: 6 * size, size, colors: [0xd9cfe8, 0xf4eefc] });
+  }
+
+  /** ボスの大地割り。土けむりが上がり、衝撃が床を2度走る */
+  quake(tile) {
+    const reach = tile.size / 2 + 2; // 届くのは、体のまわり2マス
+    this.impact(tile, 0xffb36b, reach * 2);
+    this.after(0.1, () => this.impact(tile, 0xff7a3c, reach * 1.5));
+    this._puffs(worldOf(tile, 0.1), { n: 14, size: 1.5, from: tile.size / 2, colors: [0xb79c80, 0xd8c3a5] });
+  }
+
+  /** 四方へ散る丸い雲。from は中心からどれだけ離れて湧くか */
+  _puffs(center, { n, size, from = 0, colors }) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random();
       const puff = new THREE.Mesh(
         this.puffGeo,
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xf4eefc : 0xd9cfe8, toneMapped: false }),
+        new THREE.MeshBasicMaterial({ color: colors[i % 2], toneMapped: false }),
       );
-      puff.position.copy(p);
+      puff.position.copy(center);
+      puff.position.x += Math.cos(a) * from;
+      puff.position.z += Math.sin(a) * from;
       this.layer.add(puff);
       this.items.push({
         obj: puff,
         t: 0,
         life: 0.42 + Math.random() * 0.14,
         kind: "puff",
-        size: 0.13 + Math.random() * 0.07,
-        dir: new THREE.Vector3(Math.cos(a) * 0.9, 0.5 + Math.random() * 0.7, Math.sin(a) * 0.9),
+        size: (0.13 + Math.random() * 0.07) * size,
+        dir: new THREE.Vector3(Math.cos(a) * 0.9, 0.5 + Math.random() * 0.7, Math.sin(a) * 0.9).multiplyScalar(size),
       });
     }
   }
@@ -347,7 +362,7 @@ export class Effects {
    * 浮かび上がるダメージ数値。
    * 乱戦だと数字が重なって読めなくなるので、出現位置は広めに散らす。
    */
-  floatingText(pos, text, color, { scale = 0.62, rise = 1.1, life = 0.75 } = {}) {
+  floatingText(pos, text, color, { scale = 0.62, rise = 1.1, life = 0.75, spread = 1 } = {}) {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: textTexture(text, color),
@@ -357,8 +372,8 @@ export class Effects {
     );
     sprite.scale.set(scale * 2, scale, 1);
     sprite.position.copy(pos);
-    sprite.position.x += (Math.random() - 0.5) * 0.55;
-    sprite.position.y += (Math.random() - 0.5) * 0.3;
+    sprite.position.x += (Math.random() - 0.5) * 0.55 * spread;
+    sprite.position.y += (Math.random() - 0.5) * 0.3 * spread;
     sprite.position.z += (Math.random() - 0.5) * 0.4;
     sprite.renderOrder = 20;
     this.layer.add(sprite);

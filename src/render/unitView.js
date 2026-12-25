@@ -43,12 +43,15 @@ export class UnitView {
     this.basePos = worldOf(unit.tile);
     this.group.position.copy(this.basePos);
 
+    /** 何マス四方のコマか。体・輪・バーも、その大きさに合わせる */
+    this.size = unit.tile.size ?? 1;
     const character = characterOf(unit.typeId, unit.team);
     this.def = character.def;
-    this.height = character.height * BODY_SCALE;
+    const bodyScale = BODY_SCALE * this.size;
+    this.height = character.height * bodyScale;
     this.motion = new Motion(character, unit.uid);
     this.model = this.motion.model;
-    this.model.scale.multiplyScalar(BODY_SCALE);
+    this.model.scale.multiplyScalar(bodyScale);
     // 相手陣を向かせる
     this.homeYaw = unit.team === "player" ? 0 : Math.PI;
     this.model.rotation.y = this.homeYaw;
@@ -56,6 +59,7 @@ export class UnitView {
 
     const hit = new THREE.Mesh(HIT_GEO, HIT_MAT);
     hit.visible = false; // 描かないが、レイキャストには当たる
+    hit.scale.setScalar(this.size);
     this.group.add(hit);
 
     this.teamColor = new THREE.Color(
@@ -71,7 +75,8 @@ export class UnitView {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.31, 0.42, 40), ringMat);
+    const outer = this.size / 2 - 0.08;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(outer - 0.11, outer, 40 * this.size), ringMat);
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.02;
     this.ring.renderOrder = 3;
@@ -128,8 +133,9 @@ export class UnitView {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
     );
-    sprite.scale.set(0.96, 0.312, 1);
-    sprite.position.y = this.height + 0.2;
+    const wide = this.size > 1 ? 1.8 : 1;
+    sprite.scale.set(0.96 * wide, 0.312 * wide, 1);
+    sprite.position.y = this.height + 0.2 * wide;
     sprite.renderOrder = 10;
     this.barSprite = sprite;
     this.group.add(sprite);
