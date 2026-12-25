@@ -175,6 +175,7 @@ function setupPrep() {
   // ビューを作り直すので、タップで選んでいた参照は捨てる
   placement.clearPicked();
   engine = null;
+  hud.setFoe(wave);
 
   for (const entry of game.roster) {
     const u = createUnit({

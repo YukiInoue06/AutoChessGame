@@ -182,6 +182,7 @@ export class Hud {
 
     this._sheetBack.style.setProperty("--rarity", rar.color);
     this._sheet.dataset.rarity = rar.id;
+    this._sheet.dataset.side = foe ? "enemy" : "player";
     this._sheet.innerHTML = `
       <div class="unitsheet__head">
         ${this._face(typeId, foe ? "enemy" : "player")}
@@ -261,8 +262,8 @@ export class Hud {
    * 3か所から同じものを開けるようにひとつだけ作って使い回す。
    */
   _setupTraitPopover() {
-    /** @type {Map<string, {count:number, tierIndex:number, ids:string[]}>} */
-    this._traitState = new Map();
+    /** 両軍の「いま何種そろっているか」 @type {Record<"player"|"enemy", Map<string, {count:number, tierIndex:number, ids:string[]}>>} */
+    this._traitState = { player: new Map(), enemy: new Map() };
 
     const pop = document.createElement("div");
     pop.className = "traitpop";
@@ -321,7 +322,9 @@ export class Hud {
   showTraitInfo(id, anchor) {
     const trait = TRAITS[id];
     if (!trait) return;
-    const state = this._traitState.get(id);
+    // 相手のユニットや編成から開いたときは、相手の数で出す
+    const foe = !!anchor.closest('[data-side="enemy"]');
+    const state = this._traitState[foe ? "enemy" : "player"].get(id);
     const count = state?.count ?? 0;
     const have = new Set(state?.ids ?? []);
 
@@ -336,7 +339,7 @@ export class Hud {
       })
       .join("");
 
-    // その特性を持つユニット。盤に出ているものは色付きで示す
+    // その特性を持つユニット。その軍の盤に出ているものは色付きで示す
     const members = UNIT_IDS
       .filter((uid) => UNIT_TYPES[uid].traits?.includes(id))
       .map((uid) => {
@@ -353,7 +356,7 @@ export class Hud {
         ${emblem(trait.icon, trait.color, "medal")}
         <span class="traitpop__name">${trait.name}</span>
         <span class="traitpop__kind">${trait.kind === "origin" ? "出自" : "職能"}</span>
-        <span class="traitpop__count">盤上 ${count}種</span>
+        <span class="traitpop__count">${foe ? "相手" : "盤上"} ${count}種</span>
       </div>
       <p class="traitpop__desc">${trait.desc}</p>
       <ul class="traitpop__tiers">${tiers}</ul>
@@ -425,9 +428,7 @@ export class Hud {
     this.el.traitList.replaceChildren();
 
     // ポップオーバーが「いま何種そろっているか」を出せるように控えておく
-    this._traitState = new Map(
-      list.map(({ trait, count, tierIndex, ids }) => [trait.id, { count, tierIndex, ids }]),
-    );
+    this._traitState.player = traitStateOf(list);
     this.closeTraitInfo();
 
     for (const entry of list) this.el.traitList.appendChild(this._traitItem(entry));
@@ -437,6 +438,18 @@ export class Hud {
       li.textContent = "盤にコマを置くと表示されます";
       this.el.traitList.appendChild(li);
     }
+  }
+
+  /**
+   * 次の相手を控える。相手の特性をどこから開いても、相手の数で出せるように。
+   * @param {{units:{typeId:string}[]}} wave
+   */
+  setFoe(wave) {
+    const list = activeTraits(
+      wave.units.map((u) => ({ typeId: u.typeId, def: UNIT_TYPES[u.typeId] })),
+    );
+    this._traitState.enemy = traitStateOf(list);
+    return list;
   }
 
   /** 特性パネルの1行。敵の編成表でも同じものを使う */
@@ -471,10 +484,7 @@ export class Hud {
    */
   showEnemyInfo(wave) {
     if (!wave) return;
-    const list = activeTraits(
-      wave.units.map((u) => ({ typeId: u.typeId, def: UNIT_TYPES[u.typeId] })),
-    );
-    const active = list.filter((t) => t.tier);
+    const active = this.setFoe(wave).filter((t) => t.tier);
 
     const p = this._openOverlay(`
       <div class="shop__head">
@@ -484,9 +494,9 @@ export class Hud {
         </p>
       </div>
       <h3>発動している特性${active.length ? "" : " — なし"}</h3>
-      <ul class="traits__list traits__list--flat" id="enemyTraits"></ul>
+      <ul class="traits__list traits__list--flat" id="enemyTraits" data-side="enemy"></ul>
       <h3>編成 — タップで詳細</h3>
-      <div class="roster roster--enemy" id="enemyUnits"></div>
+      <div class="roster roster--enemy" id="enemyUnits" data-side="enemy"></div>
       <p class="shop__hint">
         盤の上の相手のコマを直接タップしても、同じ詳細が出ます。
       </p>
@@ -669,6 +679,7 @@ export class Hud {
     }
     const d = unit.def;
     this.el.inspector.hidden = false;
+    this.el.inspector.dataset.side = unit.team;
     // 戦闘中は何度も呼ばれるので、別のコマに変わったときだけ描き直す
     const face = `${unit.typeId}:${unit.team}`;
     if (this.el.inspFace.dataset.face !== face) {
@@ -1506,6 +1517,10 @@ const openingTitle = (o) => `
     <span class="opening__name">${o.name}</span>
     <span class="opening__en">${o.en}</span>
   </span>`;
+
+/** 特性の詳細を開いたときに使う控え */
+const traitStateOf = (list) =>
+  new Map(list.map(({ trait, count, tierIndex, ids }) => [trait.id, { count, tierIndex, ids }]));
 
 /** 特性名の小さなチップ */
 function traitChips(ids = []) {
