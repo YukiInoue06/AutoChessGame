@@ -502,7 +502,7 @@ export class Hud {
       </div>
       <h3>発動している特性${active.length ? "" : " — なし"}</h3>
       <ul class="traits__list traits__list--flat" id="enemyTraits" data-side="enemy"></ul>
-      <h3>編成 — タップで詳細</h3>
+      <h3>編成</h3>
       <div class="roster roster--enemy" id="enemyUnits" data-side="enemy"></div>
       <p class="shop__hint">
         盤の上の相手のコマを直接タップしても、同じ詳細が出ます。
