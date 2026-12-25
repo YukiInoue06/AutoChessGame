@@ -150,6 +150,13 @@ const ART = {
     0.88,
   ),
 
+  // --- レアリティの宝石。色だけに頼らず、形でも見分ける
+  common: dot(24, 24, 13.5) + cut("M15.5 23a8.5 8.5 0 0 1 7.5-7.5", 2.4),
+  uncommon: face("M17 8h14l6.5 6.5v19L31 40H17l-6.5-6.5v-19z") + cut("M19.5 15h9l2.5 2.5v13L28.5 33h-9L17 30.5v-13zM11.5 14.5l5.5 3M36.5 14.5l-5.5 3M11.5 33.5l5.5-3M36.5 33.5l-5.5-3"),
+  rare: face("M24 5.5L39 24 24 42.5 9 24z") + cut("M10 24h28M24 7l-6.5 17L24 41l6.5-17z"),
+  epic: face("M24 6l15.5 9v18L24 42 8.5 33V15z") + cut("M24 14.5l8.5 5v9L24 33.5l-8.5-5v-9zM24 7v7.5M38.5 15.5l-6 4M38.5 32.5l-6-4M24 41v-7.5M9.5 32.5l6-4M9.5 15.5l6 4"),
+  legendary: face("M13.5 8.5h21L43 19 24 41.5 5 19z") + cut("M6 19h36M13.5 9l3.5 10 7-10 7 10 3.5-10M17 19l7 21 7-21"),
+
   // --- 上の帯とボタンの中
   flag: face("M16.5 9.5c7-3.5 12.5 3 22 0-2.5 4.5-2.5 9.5 0 14-9.5 3-15-3.5-22 0z") + face("M12.5 7h4v34h-4z"),
   flame:
@@ -215,10 +222,13 @@ export function emblem(name, color, shape = "plate") {
 }
 
 /** 台のない絵だけのもの。すでに金枠のあるボタンの中や、文の途中に置く */
-export function glyph(name) {
+export function glyph(name, tint = TINTS[name] ?? IVORY) {
   const id = `emblem${serial++}`;
-  return `<svg class="glyph" viewBox="4 4 40 40" aria-hidden="true"><defs>${paint(`${id}a`, TINTS[name] ?? IVORY)}</defs>${art(name, id, INK)}</svg>`;
+  return `<svg class="glyph" viewBox="4 4 40 40" aria-hidden="true"><defs>${paint(`${id}a`, tint)}</defs>${art(name, id, INK)}</svg>`;
 }
+
+/** レアリティの宝石。色は縁の色と同じ（core/units.js の RARITY） */
+export const gem = ({ id, color }) => glyph(id, [mix(color, "#ffffff", 0.6), color, mix(color, "#1a0b30", 0.38)]);
 
 const art = (name, id, inlayColor) =>
   `<g class="emblem__art" fill="url(#${id}a)" stroke="${INK}" stroke-width="3.4" style="--field:${inlayColor};--art:url(#${id}a)">${ART[name]}</g>`;

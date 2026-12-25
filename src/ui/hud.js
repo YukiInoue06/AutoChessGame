@@ -11,6 +11,7 @@ import {
   UNIT_IDS,
   buildStats,
   cssColorOf,
+  RARITY,
   rarityInfo,
   rarityOf,
 } from "../core/units.js";
@@ -23,7 +24,7 @@ import {
   shopOddsFor,
 } from "../core/game.js";
 import { homeScreen } from "./home.js";
-import { emblem, glyph } from "./emblems.js";
+import { emblem, gem, glyph } from "./emblems.js";
 import { lettering } from "./verdict.js";
 
 const $ = (id) => document.getElementById(id);
@@ -189,7 +190,7 @@ export class Hud {
             star > 1 ? ` <span class="unitsheet__stars">${"★".repeat(star)}</span>` : ""
           }</div>
           <div class="unitsheet__role">
-            <span class="unitsheet__rarity">${rar.name}</span> ・ ${t.role}${
+            <span class="unitsheet__rarity">${gem(rar)}${rar.name}</span> ・ ${t.role}${
               place ? ` ・ ${place}` : ""
             }
           </div>
@@ -561,7 +562,7 @@ export class Hud {
       "pointerdown",
       (e) => {
         const el = e.target.closest(
-          "button, .card, .opening__head, .traitchip, .trait, .shop__levelHead",
+          "button, .card, .opening__head, .traitchip, .trait",
         );
         if (!el || el.disabled || el.dataset.sfx === "off") return;
         this.sound.sfx(el.dataset.sfx || "tap");
@@ -792,9 +793,7 @@ export class Hud {
       const p = this._openOverlay(`
         <div class="shop__head">
           <h2>${first ? "作戦を選ぼう" : "作戦を追加"}</h2>
-          <p class="shop__sub">
-            ${first ? "最後まで効きます" : `いま${taken.length}個 ／ 重なります`}
-          </p>
+          ${first ? "" : `<p class="shop__sub">いま${taken.length}個 ／ 重なります</p>`}
         </div>
         ${
           // 初回は手持ちが無いので出さない。以降は空でも出して現状が分かるようにする
@@ -1003,6 +1002,7 @@ export class Hud {
       <h3>ショップとレベル</h3>
       <ul class="helplist">
         <li>ショップの<b>5枠</b>はレベルに応じた確率で抽選されます。ラウンドごとに無料で更新</li>
+        <li>品揃えの上の割合は、いまのレベルでの出やすさです。${RARITY.slice(1).map((r) => `<span class="nowrap">${gem(r)} ${r.name}</span>`).join(" ")}</li>
         <li><b>予約</b> — 枠の左上の ${pin(false)} を押すと、その枠だけリロールとラウンド跨ぎで残せます（1枠のみ）</li>
         <li><b>盤に出せる人数＝レベル</b>。${XP_BUY_COST}Gで${XP_BUY_AMOUNT}exp買えるほか、ラウンドごとに自動で入ります</li>
         <li>レベルが上がると<b>高コストのユニットが出やすく</b>なります（5コストはレベル7から）</li>
@@ -1074,16 +1074,13 @@ export class Hud {
 
         <div class="shop__bar">
           <div class="shop__level">
-            <button type="button" class="shop__levelHead" data-act="odds"
-              aria-expanded="false" aria-controls="shopOdds">
+            <div class="shop__levelHead">
               <span class="shop__levelLabel">レベル</span>
               <span class="levelbadge" id="shopLevel">3</span>
               <span class="shop__exp" id="shopXp"></span>
-              <span class="shop__caret" aria-hidden="true"></span>
               <span class="gauge"><span class="gauge__fill" id="shopXpBar"></span></span>
-            </button>
+            </div>
             <span class="shop__wallet">${glyph("coin")}<b id="shopGold">0</b>G</span>
-            <div class="shop__odds" id="shopOdds" hidden></div>
           </div>
           <div class="shop__buttons">
             <button class="btn btn--gold" data-act="xp">
@@ -1095,6 +1092,7 @@ export class Hud {
           </div>
         </div>
 
+        <div class="shop__odds" id="shopOdds"></div>
         <h3 id="shopSlotsHead">品揃え</h3>
         <div class="roster roster--shop" id="shopSlots"></div>
 
@@ -1175,8 +1173,8 @@ export class Hud {
           .map((pct, i) => {
             const r = rarityInfo(i + 1);
             return (
-              `<span class="odds ${pct === 0 ? "odds--zero" : ""}">` +
-              `<b style="color:${r.color}">${r.name}</b> ${pct}%</span>`
+              `<span class="odds ${pct === 0 ? "odds--zero" : ""}" role="img"` +
+              ` title="${r.name}" aria-label="${r.name} ${pct}%">${gem(r)}${pct}%</span>`
             );
           })
           .join("");
@@ -1289,16 +1287,6 @@ export class Hud {
         }
         if (card.dataset.disabled === "true") return;
         buy(slot);
-      });
-
-      // 抽選確率はレベルをタップしたときだけ出す（普段は畳んで縦を稼ぐ）
-      const oddsBtn = p.querySelector('[data-act="odds"]');
-      const oddsBox = p.querySelector("#shopOdds");
-      oddsBox.hidden = this.isNarrow; // 横に広い画面は最初から開いておく
-      oddsBtn.setAttribute("aria-expanded", String(!oddsBox.hidden));
-      this._on(oddsBtn, "click", () => {
-        oddsBox.hidden = !oddsBox.hidden;
-        oddsBtn.setAttribute("aria-expanded", String(!oddsBox.hidden));
       });
 
       this._on(p.querySelector('[data-act="reroll"]'), "click", () => {
