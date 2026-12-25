@@ -106,7 +106,7 @@ const ENEMY_SCRIPT = [
 export const BOSS_EVERY = 10;
 const isBossRound = (round) => round % BOSS_EVERY === 0;
 /** 出てくる順。最後まで行ったら最初に戻る */
-const BOSSES = ["bossGolem"];
+export const BOSSES = ["bossGolem", "bossDragon"];
 /** ボスの hp / atk を決めたときの、こちらの人数 */
 const BOSS_BASE_SQUAD = 6;
 /** 2回目からは、出るたびにこの倍率をかける。1体に強さが集まるので、軍勢と同じ伸びでは硬くなりすぎる */
@@ -682,13 +682,15 @@ export class Game {
     if (isBossRound(this.round)) {
       const nth = this.round / BOSS_EVERY - 1;
       const typeId = BOSSES[nth % BOSSES.length];
+      const { size } = UNIT_TYPES[typeId];
       return {
         name: UNIT_TYPES[typeId].name,
         // 1体で全員を相手にするので、人数が増えたぶんは強さで補う
         power: ((power * this.maxUnits) / BOSS_BASE_SQUAD) * BOSS_GROWTH ** nth,
         star,
         boss: true,
-        units: [{ typeId, star, tile: { c: 3, r: ENEMY_ROWS[0] } }],
+        // 盤の中央に立たせる。敵陣に収まらない大きさなら、奥の端に合わせて手前へはみ出す
+        units: [{ typeId, star, tile: { c: (SIZE - size) / 2, r: Math.min(ENEMY_ROWS[0], SIZE - size) } }],
       };
     }
 

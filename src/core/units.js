@@ -933,6 +933,39 @@ export const UNIT_TYPES = {
       text: "まわり2マス以内の敵すべてに攻撃力150%の物理ダメージを与え、0.8秒 行動不能にする。",
     },
   },
+
+  bossDragon: {
+    id: "bossDragon",
+    traits: [],
+    color: 0xc23a34, // 緋色のうろこ
+    family: "boss",
+    boss: true,
+    size: 4,
+    cost: 0,
+    hidden: true,
+    name: "ドラゴン",
+    role: "巨体 / 4×4マス",
+    glyph: "🐉",
+    glyphDark: "🐉",
+    hp: 7600,
+    atk: 190,
+    attackSpeed: 0.7,
+    range: 1,
+    armor: 40,
+    resist: 40,
+    moveInterval: 1.4,
+    manaMax: 150,
+    manaStart: 0,
+    damageType: DamageType.PHYSICAL,
+    move: MOVE.step1,
+    moveText: "全方向に1マス",
+    passive: { stunResist: 0.5 },
+    auraText: "巨体: 行動不能の時間が半分になる",
+    skill: {
+      name: "紅蓮のブレス",
+      text: "前後左右のうち敵がいちばん多い向きへ炎を吐き、体の幅4マス×奥行き3マスの敵すべてに攻撃力170%の魔法ダメージ。",
+    },
+  },
 };
 
 // レアリティと雇用コストは、片方だけ書けばもう片方も揃うようにしておく

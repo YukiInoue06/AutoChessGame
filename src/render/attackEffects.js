@@ -6,6 +6,7 @@
  */
 
 import * as THREE from "three";
+import { SIZE } from "../core/board.js";
 import { colorOf } from "../core/units.js";
 import { worldOf } from "./scene.js";
 import { GOLD } from "./stamps.js";
@@ -32,6 +33,7 @@ const TINTS = {
   demonlord: 0xff3d62,
   golem: 0xd9c3a4,
   bossGolem: 0xffa45c,
+  bossDragon: 0xff6a2c,
 };
 const hsl = {};
 /** ユニットの攻撃の色。固有色を、床の上でも目立つ明るさまで持ち上げる */
@@ -132,14 +134,15 @@ function crossCut(fx, at, tint, s = 1) {
   }
 }
 
-const hitKind = (def) => def.trail ?? def.shot;
+/** 印の種類。スキルだけ別の攻撃になるものは skillHit で選ぶ */
+const hitKind = (def, skill) => (skill && def.skillHit) || (def.trail ?? def.shot);
 
 /**
  * 攻撃が当たった印を、相手の体に出す。
  * @param {object} def 攻撃した側のキャラクター（characters.js の定義）
  */
-export function land(fx, def, typeId, at, size = 1) {
-  HITS[hitKind(def)](fx, at, tintOf(typeId), size);
+export function land(fx, def, typeId, at, size = 1, { skill = false } = {}) {
+  HITS[hitKind(def, skill)](fx, at, tintOf(typeId), size);
 }
 
 // ---------------------------------------------------------------- 通常攻撃
@@ -182,16 +185,30 @@ export function swing(fx, view, target, fromRight) {
   const kind = view.def.trail;
   const tint = tintOf(typeId);
   const from = view.worldPos(view.chestHeight * 0.85);
-  const size = view.size ** 0.8;
-  if (kind === "stab") thrust(fx, view, tint, 1);
+  // 大きなコマほど大きく。ただし、相手が隠れない大きさまで
+  const size = Math.min(1.9, view.size ** 0.8);
+  if (view.def.giant) {
+    // 体の真ん中からでは相手に届かないので、体の縁から出す。かみつきの番は、軌跡なしで印だけ
+    from.addScaledVector(aheadOf(view), view.size * 0.3);
+    if (!fromRight) fx.blade(from, view.yaw, kind, tint, { size });
+  } else if (kind === "stab") thrust(fx, view, tint, 1);
   else fx.blade(from, view.yaw, kind, tint, { fromRight, size });
   fx.after(0.05, () => land(fx, view.def, typeId, target, size));
+}
+
+/** 向いている先（床と平行な、長さ1の向き） */
+const aheadOf = (view) => new THREE.Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw));
+
+/** 重い足音。踏み出した先の足元に土ぼこりが立つ */
+export function stomp(fx, view) {
+  const at = view.worldPos(0);
+  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) dust(fx, new THREE.Vector3(at.x + x * view.size * 0.24, 0, at.z + z * view.size * 0.24), 1);
 }
 
 /** 向いている先へ伸びる突き */
 function thrust(fx, view, tint, reach) {
   const from = view.worldPos(view.chestHeight * 0.8);
-  const to = from.clone().add(new THREE.Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).multiplyScalar(1.05 * reach));
+  const to = from.clone().addScaledVector(aheadOf(view), 1.05 * reach);
   fx.streak(from, to, { tint, width: 0.42 * Math.sqrt(reach), life: 0.22, over: 0.3 });
 }
 
@@ -441,6 +458,47 @@ export function burst(fx, view, tile, delay = 0) {
   const ground = worldOf(tile);
   if (typeId === "wizard") meteor(fx, up(ground, 0.2), delay);
   fx.after(delay, () => SKILLS[typeId]?.(fx, { view, tile, ground, tint: tintOf(typeId) }));
+}
+
+/**
+ * ドラゴンのブレス。首を振りながら口から炎を吐き、体の幅のまま reach マス先まで、手前の列から順に焼く。
+ * @param {{dc:number, dr:number}} dir 吐く向き
+ * @param {number} delay すぐ前の列が燃えるまでの秒数。以降は1列ごとに 0.09 秒ずつ遅れる
+ */
+export function breath(fx, view, { dc, dr }, reach, delay) {
+  const { size } = view;
+  const middle = worldOf(view.unit.tile);
+  const spot = (deep, across, y = 0) =>
+    new THREE.Vector3(middle.x + dc * (size / 2 + deep - 0.5) + dr * across, y, middle.z + dr * (size / 2 + deep - 0.5) + dc * across);
+  const FIRE = [0xff5a2a, 0xff8a2e, 0xffb93a];
+  // 盤の端では、盤の外まで燃やさない
+  const onBoard = ({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < SIZE / 2;
+  while (reach > 1 && !onBoard(spot(reach, 0))) reach--;
+
+  // 口から床へ流れる炎。先へ行くほど大きく広がる
+  const PUFFS = 30;
+  for (let i = 0; i < PUFFS; i++) {
+    fx.after(delay * 0.5 + i * 0.022, () => {
+      const from = view.muzzle();
+      const to = spot(reach * (0.35 + 0.65 * ((i * 0.618) % 1)), Math.sin(i * 0.55) * size * 0.4 + Math.random() - 0.5, 0.3);
+      const life = 0.3;
+      const { rot } = fx._seen(from, to);
+      const s = 1.05 + Math.random() * 0.45;
+      fx.stamp("flame", from, { tint: FIRE[i % 3], size: s * 0.8, tall: s * 1.2, life, rot: rot - Math.PI / 2, vel: to.sub(from).divideScalar(life), drag: 0, growX: (k) => 0.35 + k * 0.9, growY: (k) => 0.35 + k * 0.9, near: 0.6 });
+    });
+  }
+
+  // 床が、手前の列から燃え上がる
+  for (let deep = 1; deep <= reach; deep++) {
+    fx.after(delay + (deep - 1) * 0.09, () => {
+      for (let i = 0; i < size; i++) {
+        const at = spot(deep, i - (size - 1) / 2);
+        fx.mark("crack", at, { size: 1.15, tint: 0xff7a2a, life: 0.95 });
+        fx.spray("flame", up(at, 0.22), { n: 3, tint: FIRE, size: 0.6, from: 0.36, speed: 0.15, up: 1.3, life: 0.75 });
+        if ((i + deep) % 2) fx.spray("cloud", up(at, 0.5), { n: 1, tint: [0x7a5560, 0x8d6a72], size: 0.42, from: 0.2, speed: 0.3, up: 1.5, life: 0.7, near: -0.3 });
+      }
+    });
+  }
 }
 
 /** 重装兵の串刺し。奥の2マスまで抜ける */

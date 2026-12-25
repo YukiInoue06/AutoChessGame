@@ -24,6 +24,7 @@ import {
   XP_BUY_AMOUNT,
   shopOddsFor,
   BOSS_EVERY,
+  BOSSES,
 } from "../core/game.js";
 import { homeScreen } from "./home.js";
 import { emblem, gem, glyph } from "./emblems.js";
@@ -438,6 +439,11 @@ export class Hud {
       li.textContent = "盤にコマを置くと表示されます";
       this.el.traitList.appendChild(li);
     }
+  }
+
+  /** 上の情報欄の下端（画面の上からのピクセル数） */
+  get topbarBottom() {
+    return document.querySelector(".topbar").getBoundingClientRect().bottom;
   }
 
   /**
@@ -1047,7 +1053,7 @@ export class Hud {
         <li>物理ダメージは防御、魔法ダメージは魔法防御で軽減されます</li>
         <li>チェスのコマは本家どおりの動き方、RPGジョブは役割に合わせた動き方をします</li>
         <li>40秒経過で<b>サドンデス</b>。全員がじわじわ削られます</li>
-        <li><b>${BOSS_EVERY}ラウンドごと</b>の相手は、2×2マスを占める<b>ボス</b>です。4マスのどこからでも攻撃してきますが、こちらの攻撃もどのマスにでも当たります</li>
+        <li><b>${BOSS_EVERY}ラウンドごと</b>の相手は、何マスも占める<b>ボス</b>です。${bossGuide()}で、その後もこの順にくり返します。占めるどのマスからでも攻撃してきますが、こちらの攻撃もどのマスにでも当たります</li>
       </ul>
       <h3>ポイント</h3>
       <ul class="helplist">
@@ -1527,6 +1533,12 @@ const HELP_RULES = [
   { icon: "swords", color: "#e0475a", name: "バトル", text: "自動で戦闘。負けるとライフが1減り、0でゲームオーバー" },
   { icon: "crown", color: "#ff7a5c", name: "ボス戦", text: `${BOSS_EVERY}ラウンドごとに、大きなボスが1体で現れる` },
 ];
+/** ボスの出る順と大きさ */
+const bossGuide = () =>
+  BOSSES.map((id, i) => {
+    const { name, size } = UNIT_TYPES[id];
+    return `R${(i + 1) * BOSS_EVERY}は<b>${name}</b>（${size}×${size}マス）`;
+  }).join("、");
 const helpRule = ({ icon, color, name, text }) => `
   <li style="--hue:${color}">${emblem(icon, color)}<b>${name}</b><span>${text}</span></li>`;
 /** 最上位のレアリティが出はじめるレベル */
