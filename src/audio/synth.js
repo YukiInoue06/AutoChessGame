@@ -1,5 +1,6 @@
 /**
- * 楽器と響き。音源ファイルを使わず、波形を計算して作る。
+ * 音作りの道具と響き。音源ファイルを使わず、波形を計算して作る。
+ * 曲で使うオーケストラの楽器は orchestra.js にある。
  *
  * ここは WebAudio に触らない。鳴らすたびに合成すると、合奏や残響はスマホには重いので、
  * 曲を先に1本の波形へまとめておき、遊んでいる間は再生だけで済ませる（sound.js）。
@@ -146,27 +147,8 @@ function section(len, freq, cents, opts = {}) {
   return buf;
 }
 
-/** 楽器。(周波数, 音符の長さ, 強さ 0〜1) から、左右の波形を作る */
+/** 1人で鳴らす楽器。(周波数, 音符の長さ, 強さ 0〜1) から、左右の波形を作る。攻撃の音にも使う */
 export const INSTRUMENTS = {
-  /** 弦の刻み。弓が弦をこする音を頭に少し混ぜる */
-  spiccato: (freq, _dur, vel) =>
-    stereo((side) => {
-      const buf = section(0.3, freq, [-8 * side, 1, 7 * side]);
-      addNoise(buf, (t) => 0.22 * Math.exp(-t / 0.012));
-      filter(buf, "low", (t) => 900 + (1500 + 2600 * vel) * Math.exp(-t / 0.07), 0.8);
-      filter(buf, "high", fixed(140));
-      return shape(buf, (t) => Math.min(1, t / 0.006) * Math.exp(-t / 0.075));
-    }),
-
-  /** 弦の歌。長く伸ばす */
-  strings: (freq, dur, vel) =>
-    stereo((side) => {
-      const buf = section(dur + 0.32, freq, [-13 * side, -4, 5, 12 * side], { vibrato: 9 });
-      filter(buf, "low", fixed(1500 + 2300 * vel), 0.7);
-      filter(buf, "high", fixed(170));
-      return shape(buf, envelope(dur, 0.09, 0.32, 0.1));
-    }),
-
   /** ホルン。息が入るほど明るくなる、丸い金管 */
   horn: (freq, dur, vel) =>
     stereo((side) => {
@@ -177,7 +159,7 @@ export const INSTRUMENTS = {
       return drive(buf, 1.5);
     }),
 
-  /** トランペット。主題の2回目で上に重なる */
+  /** トランペット */
   trumpet: (freq, dur, vel) =>
     stereo((side) => {
       const buf = section(dur + 0.16, freq, [-4 * side, 5 * side], { vibrato: 7, scoop: 35 });
@@ -235,33 +217,7 @@ export const INSTRUMENTS = {
     return mono(shape(buf, (t) => Math.min(1, (1.9 - t) / 0.3)));
   },
 
-  /** 笛。息の音を少し混ぜる */
-  flute: (freq, dur) => {
-    const buf = buffer(dur + 0.25);
-    const amp = envelope(dur, 0.07, 0.25, 0.1);
-    const sway = (t) => 1 + 0.0045 * Math.min(1, Math.max(0, t - 0.25) / 0.4) * Math.sin(TAU * 4.9 * t);
-    for (const [n, gain] of [[1, 0.8], [2, 0.16], [3, 0.07]]) addSine(buf, (t) => freq * n * sway(t), (t) => gain * amp(t));
-    const breath = buffer(dur + 0.25);
-    addNoise(breath, (t) => 0.5 * amp(t) * (0.4 + Math.exp(-t / 0.05)));
-    filter(breath, "band", fixed(freq * 2), 2.5);
-    for (let i = 0; i < buf.length; i++) buf[i] += breath[i] * 0.16;
-    return mono(buf);
-  },
-
   // ---- 打楽器。周波数は皮の大きさ ----
-
-  /** 大太鼓。床に響く低い胴鳴りと、皮を打つ音 */
-  taiko: (freq, _dur, vel) => {
-    const buf = buffer(0.95);
-    addSine(buf, (t) => freq * (1 + 1.1 * Math.exp(-t / 0.022)), decay(0.24));
-    addSine(buf, (t) => freq * 1.58 * (1 + 0.5 * Math.exp(-t / 0.02)), (t) => 0.4 * Math.exp(-t / 0.09));
-    const skin = buffer(0.95);
-    addNoise(skin, (t) => Math.exp(-t / 0.028));
-    filter(skin, "low", fixed(freq * 14 + 1500 * vel), 0.8);
-    // 小さいスピーカーでは胴鳴りが聞こえないので、皮の音をしっかり出す
-    for (let i = 0; i < buf.length; i++) buf[i] += skin[i] * (0.7 + 0.8 * vel);
-    return mono(drive(buf, 1.8));
-  },
 
   /** ティンパニ。音程のある太鼓 */
   timpani: (freq, _dur, vel) => {
@@ -282,23 +238,6 @@ export const INSTRUMENTS = {
       return buf;
     }),
 
-  /** 細かく振る鳴り物 */
-  shaker: (freq) =>
-    stereo(() => {
-      const buf = buffer(0.09);
-      addNoise(buf, (t) => Math.min(1, t / 0.008) * Math.exp(-t / 0.02));
-      return filter(buf, "high", fixed(freq), 0.8);
-    }),
-
-  /** シンバル。長く鳴らすほど、だんだん高い所から消える */
-  cymbal: (freq) =>
-    stereo(() => {
-      const buf = buffer(2.6);
-      addNoise(buf, (t) => 0.8 * Math.exp(-t / 0.62) + 0.5 * Math.exp(-t / 0.04));
-      filter(buf, "high", fixed(freq), 0.6);
-      return filter(buf, "low", (t) => 5000 + 9000 * Math.exp(-t / 0.7));
-    }),
-
   /** シンバルを細かく打って、次の頭へ盛り上げる。dur の終わりで最も大きくなる */
   swell: (freq, dur) =>
     stereo(() => {
@@ -313,6 +252,11 @@ export const INSTRUMENTS = {
 
 /** 残響の長さ。曲の終わりにこのぶんを足して、頭へ折り返す */
 const TAIL = 2.6;
+/** 壁や天井から最初に返ってくる音。[遅れ（ミリ秒）, 強さ]。左右で遅れを変えると、広い所にいるように聞こえる */
+const ECHOES = {
+  l: [[11, 0.34], [23, 0.28], [31, 0.24], [47, 0.2], [61, 0.15], [79, 0.11]],
+  r: [[13, 0.34], [19, 0.29], [37, 0.23], [43, 0.2], [67, 0.14], [83, 0.1]],
+};
 
 export class Mixer {
   /**
@@ -362,6 +306,8 @@ export class Mixer {
   *finish(level, gain) {
     yield* this._room(this.wetL, this.l, 0);
     yield* this._room(this.wetR, this.r, 23);
+    yield* this._echo(this.wetL, this.wetR, this.l, ECHOES.l);
+    yield* this._echo(this.wetR, this.wetL, this.r, ECHOES.r);
     this.wetL = this.wetR = null;
     let sum = 0;
     for (let i = 0; i < this.length; i++) sum += this.l[i] ** 2 + this.r[i] ** 2;
@@ -373,6 +319,26 @@ export class Mixer {
       yield;
     }
     return { l: this.l, r: this.r, gain: g };
+  }
+
+  /** 最初の反射。近い壁からと、向かいの壁からが、交互に届く */
+  *_echo(near, far, out, taps) {
+    for (const [n, [ms, gain]] of taps.entries()) {
+      const input = n % 2 ? far : near;
+      const wait = samples(ms / 1000);
+      let low = 0;
+      for (let i = 0; i < this.length; i++) {
+        // 低い音は回り込んで方向が無くなるので抜く
+        low += (input[i] - low) * 0.06;
+        let at = i + wait;
+        if (at >= this.length) {
+          if (!this.loop) break;
+          at -= this.length;
+        }
+        out[at] += (input[i] - low) * gain;
+      }
+      yield;
+    }
   }
 
   /** 石造りの広い場所の響き。長さの違うこだまを重ねて、壁の反射をまねる */

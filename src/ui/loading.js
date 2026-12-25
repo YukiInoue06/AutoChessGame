@@ -42,6 +42,16 @@ export class Loading {
     return nextPaint();
   }
 
+  /** 読み込みが済んだことを伝えて、触れてもらうのを待つ。触れる前は、ブラウザが音を出させてくれない */
+  touch() {
+    this.el.dataset.state = "ready";
+    this.label.textContent = "タップしてはじめる";
+    return new Promise((resolve) => {
+      this.el.addEventListener("click", resolve, { once: true });
+      window.addEventListener("keydown", resolve, { once: true });
+    });
+  }
+
   /** 薄れて消える。消えるのを待たずに下の画面を操作できる */
   finish() {
     this.fill.style.transform = "scaleX(1)";

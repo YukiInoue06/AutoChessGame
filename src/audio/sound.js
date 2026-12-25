@@ -11,7 +11,8 @@
  * ここでは再生だけをする。
  *
  * ブラウザの自動再生規制があるので、AudioContext は
- * 最初のタップ（unlock）まで作らない。
+ * 最初に触れてもらう（unlock）まで作らない。タイトルから曲を鳴らせるように、
+ * まだ触れていなければ、読み込みの終わりに一度触れてもらう（ready）。
  */
 
 import { strikeKey } from "./strikes.js";
@@ -96,6 +97,11 @@ export class Sound {
     return this.mode !== SoundMode.OFF;
   }
 
+  /** 曲をすぐに鳴らせるか。まだ画面に触れていなければ鳴らせない。曲を切っているなら待つ必要もない */
+  get ready() {
+    return !this.bgmOn || this.ctx?.state === "running" || !(window.AudioContext ?? window.webkitAudioContext);
+  }
+
   /** BGM+SE → SEのみ → 消音 と切り替える */
   cycleMode() {
     this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length];
@@ -133,7 +139,14 @@ export class Sound {
 
       this._startMusic();
     }
-    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    // iOS では、電話などで止められると "interrupted" になる
+    if (this.ctx.state !== "running") this.ctx.resume().catch(() => {});
+  }
+
+  /** 画面のどこに触れても、音を出せるようにする。指のタップでは、離したときにやっと許される端末がある */
+  bindUnlock() {
+    for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+      window.addEventListener(type, () => this.unlock(), { capture: true });
   }
 
   /** タブが隠れている間は止める（裏で鳴り続けないように） */
@@ -363,7 +376,7 @@ export class Sound {
    * 鳴らさない設定のものは作らず、設定を変えたときに改めて呼ぶ。
    */
   prepare() {
-    const names = [this.bgmOn && "calm", this.seOn && "strikes", this.bgmOn && "battle"].filter((name) => name && !this._asked.has(name));
+    const names = [this.bgmOn && "title", this.seOn && "strikes", this.bgmOn && "shop", this.bgmOn && "battle"].filter((name) => name && !this._asked.has(name));
     if (names.length === 0) return;
     for (const name of names) this._asked.add(name);
     const keep = (name, made) => {
@@ -406,7 +419,7 @@ export class Sound {
 
   /**
    * 曲を切り替える。null で停止。
-   * @param {"battle"|"calm"|null} track
+   * @param {"title"|"shop"|"battle"|null} track
    */
   music(track) {
     if (this.track === track) return;
@@ -437,10 +450,9 @@ export class Sound {
       at += song.intro.seconds;
     } else {
       out.gain.setValueAtTime(0, at);
-      out.gain.linearRampToValueAtTime(1, at + 1.2);
+      out.gain.linearRampToValueAtTime(1, at + 0.5);
     }
-    // 入る場所が決まっている曲は順番に、そうでない曲は前に止めたところから
-    const offset = song.cues ? song.cues[0] : (song.rest ?? 0);
+    const offset = song.cues ? song.cues[0] : song.resume ? (song.rest ?? 0) : 0;
     song.cues?.push(song.cues.shift());
     const body = play(song.body, at, offset);
     body.loop = true;

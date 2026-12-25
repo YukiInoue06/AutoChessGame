@@ -558,7 +558,7 @@ export class Hud {
 
   /**
    * 音の配線。
-   *   - 最初のタップで AudioContext を作る（自動再生規制のため）
+   *   - 最初に触れたときに AudioContext を作る（自動再生規制のため）
    *   - 押せるものはすべて委譲でタップ音を鳴らす（data-sfx で音を変えられる）
    *   - 音のボタンで BGM+SE → SEのみ → 消音 と切り替える
    */
@@ -569,7 +569,7 @@ export class Hud {
       return;
     }
 
-    window.addEventListener("pointerdown", () => this.sound.unlock(), { capture: true });
+    this.sound.bindUnlock();
     this.sound.bindVisibility();
 
     // 押せるものならタップ音。data-sfx="off" を付けたものだけ黙らせる

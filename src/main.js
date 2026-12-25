@@ -76,6 +76,8 @@ let tutorial = null;
 // ------------------------------------------------------------------ UI 初期化
 
 const sound = new Sound();
+// タイトルに着いたらすぐ鳴らせるように、曲は読み込みの間に作り始める
+sound.prepare();
 const showcase = new Showcase();
 
 const hud = new Hud({
@@ -92,6 +94,7 @@ const hud = new Hud({
 /** 兵舎を開く。買った/売ったぶんは即座に盤へ反映する */
 async function openShop({ first = false } = {}) {
   if (busy || (phase !== Phase.PREP && !first)) return;
+  sound.music("shop");
   busy = true;
   placement.setActive(false);
   await hud.showShop(game, {
@@ -273,6 +276,7 @@ async function pickOpening({ first = false } = {}) {
 async function enterPrep() {
   phase = Phase.PREP;
   game.phase = Phase.PREP;
+  sound.music("shop");
 
   // 区切りのラウンドに来ていたら、盤を組む前に作戦を1つ足す
   let added = null;
@@ -284,7 +288,6 @@ async function enterPrep() {
 
   wave = game.buildEnemyWave();
   setupPrep();
-  sound.music("calm");
   hud.setPhase(phase);
   hud.clearLog();
   // ログは clearLog のあとに出す（先に出すと消えてしまう）
@@ -872,8 +875,8 @@ async function boot() {
   await loading.report(0.92, "かがり火を灯しています");
   await stage.warmUp(title).catch(failLoading);
   await fontsReady;
+  if (!sound.ready) await loading.touch();
   loading.finish();
-  sound.prepare();
   // 顔アイコンは先回りして撮っておく。ロゴの登場が引っかからないように、終わってから始める
   setTimeout(() => prepareCharacters((typeId, team) => showcase.face(typeId, team)), 2600);
   requestAnimationFrame(frame);
@@ -882,7 +885,7 @@ async function boot() {
   let gained = null;
   let next = "home";
   for (;;) {
-    sound.music("calm");
+    sound.music("title");
     if (next === "home") {
       title.show();
       next = await hud.showHome({ best: game.best, points: game.points, learned: game.learned, gained });
