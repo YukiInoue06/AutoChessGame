@@ -3,7 +3,7 @@
  *
  *   title  … タイトルと作戦選び。主題をホルンの独奏から始め、全員の合奏まで広げる
  *   shop   … ショップと配置。はじく弦の上で、木管が軽やかに歌う（同じ主題の明るい顔）
- *   battle … バトル。弦が駆け、金管が主題を吹き、木管が合いの手を入れる
+ *   battle … バトル。馬が駆けるような弦と小太鼓の上で、金管が主題を高らかに吹く
  *
  * 効果音と勝敗の合図がイ短調なので、曲もイ短調と、同じ音を使うハ長調で書いている。
  *
@@ -20,21 +20,26 @@ import { Mixer, pitch } from "./synth.js";
 const THEME =
   "A3:6 E4:6 D4:2 C4:2 | C4:6 A3:6 B3:2 C4:2 | E4:6 G4:6 F4:2 E4:2 | D4:10 B3:2 C4:2 D4:2 |" +
   "E4:6 A4:6 G4:2 F4:2 | F4:6 C4:6 D4:2 E4:2 | F4:6 E4:6 D4:4 | E4:12 -:4";
-/** 2回目の主題と、それを下から支える声部 */
-const THEME_HIGH =
-  "A4:6 E5:6 D5:2 C5:2 | C5:6 A4:6 B4:2 C5:2 | E5:6 G5:6 F5:2 E5:2 | D5:10 B4:2 C5:2 D5:2 |" +
-  "E5:6 A5:6 G5:2 F5:2 | F5:6 C5:6 D5:2 E5:2 | F5:6 E5:6 D5:4 | E5:8 G#4:4 B4:4";
-const THEME_UNDER =
-  "E4:6 C5:6 B4:2 A4:2 | A4:6 F4:6 G4:2 A4:2 | C5:6 E5:6 D5:2 C5:2 | B4:10 G4:2 A4:2 B4:2 |" +
-  "C5:6 E5:6 E5:2 D5:2 | C5:6 A4:6 B4:2 C5:2 | D5:6 C5:6 A4:4 | B4:8 E4:4 G#4:4";
 
-/** 戦いの中間部。バイオリンが歌い、チェロが逆の向きに動いて応える */
-const BRIDGE =
-  "A4:8 G4:4 F4:4 | G4:6 A4:2 B4:8 | C5:8 B4:4 A4:4 | G4:8 E4:4 G4:4 |" +
-  "F4:8 G4:4 A4:4 | C5:6 B4:2 A4:8 | A4:4 C5:4 F5:4 E5:4 | E5:8 D5:4 B4:4";
-const BRIDGE_CELLO =
-  "F3:4 A3:4 C4:8 | B3:8 D4:8 | E4:8 C4:8 | E4:4 D4:4 C4:8 |" +
-  "A3:8 D4:8 | E4:6 D4:2 C4:8 | C4:8 A3:8 | B3:8 G#3:8";
+/** 戦いの主題。タイトルの主題を付点のリズムで奮い立たせ、後半は1段ずつ高く上っていく */
+const CHARGE =
+  "A3:3> A3:1 E4:6> D4:2' C4:2' D4:2' | F4:6> C4:4 A3:2' B3:2' C4:2' | E4:3> E4:1 G4:6> F4:2' E4:2' F4:2' | D4:8> B3:2' C4:2' D4:2' E4:2' |" +
+  "F4:3> F4:1 A4:6> G4:2' F4:2' G4:2' | G4:3> G4:1 B4:6> A4:2' G4:2' A4:2' | C5:4> B4:2' A4:2' E4:4 A4:4> | G#4:6> E4:2 B4:8>";
+/** 1オクターブ上の主題を、すぐ下で支える声部 */
+const CHARGE_UNDER =
+  "E4:3> E4:1 C5:6> B4:2' A4:2' B4:2' | A4:6> A4:4 F4:2' G4:2' A4:2' | C5:3> C5:1 E5:6> D5:2' C5:2' D5:2' | B4:8> G4:2' A4:2' B4:2' C5:2' |" +
+  "A4:3> A4:1 F5:6> E5:2' D5:2' E5:2' | D5:3> D5:1 D5:6> C5:2' B4:2' C5:2' | E5:4> D5:2' C5:2' C5:4 C5:4> | E5:6> B4:2 E5:8>";
+/** 中間部。長調に転じて、弦とホルンが凱歌を歌い上げる */
+const ANTHEM =
+  "A4:4 C5:4 F5:6 E5:2 | D5:8 G5:6 F5:2 | E5:6 D5:2 C5:4 G4:4 | C5:6 B4:2 A4:8 |" +
+  "A4:4 C5:4 F5:6 G5:2 | B5:4 A5:4 G5:4 D5:4 | E5:6 G5:2 C6:8 | B5:8 G#5:4 E5:4";
+const ANTHEM_CELLO =
+  "F3:8 A3:4 C4:4 | B3:8 B3:4 D4:4 | C4:8 E4:4 C4:4 | E4:8 C4:4 E4:4 |" +
+  "F3:8 A3:4 C4:4 | D4:8 B3:4 G3:4 | G3:8 E4:8 | E4:8 B3:4 G#3:4";
+/** 結び。ラッパが和音を駆け上がって呼びかけるたびに、低音も1段ずつ上る */
+const FANFARE =
+  "E4:2'> E4:1' E4:1' A4:4> C5:4> E5:4> | D5:8 G5:8> | G4:2'> G4:1' G4:1' C5:4> E5:4> G5:4> | F#5:8 A5:8> |" +
+  "A4:2'> A4:1' A4:1' C5:4> F5:4> A5:4> | G5:8 B5:8> | A5:4> F5:4> D5:4> F5:4> | E5:4> G#5:4> B5:8>";
 
 // ---------------------------------------------------------------- 和音
 
@@ -56,8 +61,9 @@ const CHORDS = {
 const VOICED = { Am: "A3+C4+E4", C: "G3+C4+E4", Dm: "A3+D4", D: "A3+D4+F#4", E: "G#3+B3+E4", Em: "G3+B3+E4", F: "A3+C4+F4", G: "G3+B3+D4" };
 
 const MARCH = ["Am", "F", "C", "G", "Am", "F", "Dm", "E"];
-const LIFT = ["F", "G", "Am", "C", "Dm", "Am", "F", "E"];
-const FALL = ["Am", "E", "Am", "D", "F", "C", "Dm", "E"];
+const CLIMB = ["Am", "F", "C", "G", "F", "G", "Am", "E"];
+const TRIUMPH = ["F", "G", "C", "Am", "F", "G", "C", "E"];
+const RISE = ["Am", "G", "C", "D", "F", "G", "Dm", "E"];
 
 const up = (note, octaves) => note.replace(/\d/g, (d) => +d + octaves);
 const LETTERS = "CDEFGAB";
@@ -104,7 +110,9 @@ const STYLES = { Short: 1.9, Marc: 1.05, Pizz: 2.1 };
 
 /** 譜面を Mixer へ書き込む */
 class Player {
-  constructor(bpm, bars, loop) {
+  /** @param {Record<string, number>} [front] この曲で前に出す（引っ込める）楽器と、その倍率 */
+  constructor(bpm, bars, loop, front = {}) {
+    this.front = front;
     this.step = 60 / bpm / 4;
     this.mix = new Mixer(bars * 16 * this.step, loop);
     /** 作った音。短い音は何度も出てくるので使い回し、長い音は溜め込まない */
@@ -127,7 +135,7 @@ class Player {
     // 人が弾くように、強さと時間をほんの少しだけ揺らす
     const sway = Math.sin(turn * 12.9898) * 0.5;
     const { gain, pan, room } = SEATS[seat];
-    this.mix.add(sound, at * this.step + sway * 0.008, { pan, room, gain: gain * (STYLES[style] ?? 1) * (0.25 + 0.75 * vel) * (1 + sway * 0.1) });
+    this.mix.add(sound, at * this.step + sway * 0.008, { pan, room, gain: gain * (this.front[seat] ?? 1) * (STYLES[style] ?? 1) * (0.25 + 0.75 * vel) * (1 + sway * 0.1) });
   }
 
   /**
@@ -187,6 +195,21 @@ class Player {
     }
   }
 
+  /** 馬の駆け足。「タン・タタ」と、拍の頭を強く刻む */
+  *gallop(name, bar, chords, vel, { octaves = 1, to = vel } = {}) {
+    for (const [i, id] of chords.entries()) {
+      const [root, , fifth] = CHORDS[id].map((n) => up(n, octaves));
+      const force = vel + (to - vel) * (i / chords.length);
+      for (let beat = 0; beat < 4; beat++) {
+        const at = (bar + i) * 16 + beat * 4;
+        this.note(name, at, root, 1, Math.min(1, force + (beat % 2 ? 0.1 : 0.2)));
+        this.note(name, at + 2, beat % 2 ? fifth : root, 1, force * 0.8);
+        this.note(name, at + 3, beat % 2 ? fifth : root, 1, force * 0.9);
+      }
+      yield;
+    }
+  }
+
   /** 分散和音。上って、下りる */
   *arpeggio(name, bar, chords, vel, { octaves = 1, length = 2 } = {}) {
     for (const [i, id] of chords.entries()) {
@@ -214,111 +237,124 @@ const SNARE = 185;
 
 // ---------------------------------------------------------------- 戦闘
 
-/** 闘技場の戦い。ホルンの主題 → 全員の主題 → 弦の中間部 → 金管と弦の掛け合い、の32小節 */
+/** 闘技場の戦い。金管の主題 → 全員の主題 → 弦とホルンの凱歌 → 上りつめるファンファーレ、の32小節 */
 function* battle() {
-  const bpm = 140;
-  const p = new Player(bpm, 32, true);
+  const bpm = 148;
+  const front = { trumpets: 1.35, trombone: 1.25, horns: 1.1, snare: 2.1, violas: 1.5, cellos: 1.15, timpani: 1.15, choir: 0.8 };
+  const p = new Player(bpm, 32, true, front);
   const BASS =
-    "A2:4 A2:2 A2:2 C3:4 B2:2 G2:2 | F2:4 F2:2 F2:2 A2:4 A2:2 B2:2 | C3:4 C3:2 C3:2 E3:4 C3:2 A2:2 | G2:4 G2:2 G2:2 B2:4 G2:2 G#2:2 |" +
-    "A2:4 A2:2 A2:2 E3:4 C3:2 A2:2 | F2:4 F2:2 F2:2 A2:4 C3:2 E3:2 | D3:4 D3:2 D3:2 A2:4 F2:2 D3:2 | E2:4 E2:2 E2:2 G#2:4 B2:2 G#2:2";
+    "A2:4 A2:2 A2:2 C3:4 B2:2 G2:2 | F2:4 F2:2 F2:2 A2:4 A2:2 B2:2 | C3:4 C3:2 C3:2 E3:4 C3:2 A2:2 | G2:4 G2:2 G2:2 B2:4 A2:2 G2:2 |" +
+    "F2:4 F2:2 F2:2 C3:4 A2:2 F2:2 | G2:4 G2:2 G2:2 D3:4 B2:2 G#2:2 | A2:4 A2:2 A2:2 E3:4 C3:2 A2:2 | E2:4 E2:2 E2:2 G#2:4 B2:2 G#2:2";
+  /** トロンボーンの3声 */
+  const BLOCK = { Am: "A2+E3+C4", F: "A2+F3+C4", C: "G2+E3+C4", G: "G2+D3+B3", Dm: "A2+D3+A3", D: "A2+D3+F#3", E: "G#2+E3+B3" };
 
-  // ---- 1〜8小節: 駆ける弦の上で、ホルンが主題を吹く ----
-  p.note("cymbals", 0, 2600, 1, 0.8);
-  yield* p.line("horns", 0, THEME, 0.82);
-  yield* p.line("cellos", 0, THEME, 0.6);
-  yield* p.run("violinsShort", 0, MARCH, 0.5, { octaves: 2 });
-  yield* p.run("violasShort", 0, MARCH, 0.5, { octaves: 1, every: 2 });
-  yield* p.line("cellosMarc", 0, BASS, 0.7);
-  yield* p.line("basses", 0, BASS, 0.65, { octaves: -1, span: 0.8 });
-  yield* p.line("trombone", 0, "A2+E3+C4:2'> -:14 | -:16 | G2+E3+C4:2'> -:14 | -:8 G2+D3+B3:8", 0.55);
-  yield* p.line("trombone", 4, "A2+E3+C4:16 | A2+F3+C4:16 | A2+D3+A3:16 | G#2+E3+B3:16", 0.35, { to: 0.6 });
-  yield* p.line("violins", 4, "C5:8 E5:8 | C5:8 A4:8 | D5:12 F5:4 | E5:8 G#4:4 B4:4", 0.5, { to: 0.8 });
-  // 主題が息をつくところに、木管が駆け上がる
+  // ---- 1〜8小節: ホルンとトロンボーンが、力強くそろって主題を吹く ----
+  p.note("cymbals", 0, 2400, 1, 1);
+  yield* p.line("horns", 0, CHARGE, 0.98, { to: 1, span: 0.86 });
+  yield* p.line("trombone", 0, CHARGE, 0.92, { to: 1, span: 0.86 });
+  yield* p.line("trumpets", 4, CHARGE.split("|").slice(4, 7).join("|"), 0.6, { to: 0.8 });
+  yield* p.run("violinsShort", 0, CLIMB, 0.45, { octaves: 2, to: 0.6 });
+  yield* p.gallop("violasShort", 0, CLIMB, 0.6);
+  yield* p.line("cellosMarc", 0, BASS, 0.8);
+  yield* p.line("basses", 0, BASS, 0.75, { octaves: -1, span: 0.8 });
+  yield* p.line("violins", 4, "C5:8 F5:8 | D5:8 G5:8 | E5:8 C5:8 | B4:8 E5:8", 0.55, { to: 0.85 });
+  // 主題が息をつくところに、ラッパの合図と、木管の駆け上がりを入れる
+  yield* p.line("trumpets", 3, "-:8 G4:2'> G4:1' G4:1' B4:4>", 0.75);
+  yield* p.line("trumpets", 7, "-:4 E4+B4:2'> E4+B4:1' E4+B4:1' G#4+B4:4> B4+E5:4>", 0.8);
   const flutter = "-:6 G5:1 A5:1 B5:1 C6:1 D6:1 C6:1 B5:1 A5:1 G5:1 B5:1";
   const climbUp = "-:4 E5:1 F5:1 G#5:1 A5:1 B5:1 A5:1 G#5:1 F5:1 E5:1 G#5:1 B5:1 D6:1";
   for (const [name, octaves] of [["flute", 0], ["oboe", 0], ["clarinet", -1]]) {
-    yield* p.line(name, 1, "-:12 A5:1 G5:1 F5:1 E5:1 | C5:2' -:14", 0.65, { octaves });
-    yield* p.line(name, 3, `${flutter} | C6:2' -:14`, 0.7, { octaves });
-    yield* p.line(name, 7, climbUp, 0.75, { octaves, to: 1 });
+    yield* p.line(name, 1, "-:12 A5:1 G5:1 F5:1 E5:1 | C5:2' -:14", 0.7, { octaves });
+    yield* p.line(name, 3, `${flutter} | C6:2' -:14`, 0.75, { octaves });
+    yield* p.line(name, 7, climbUp, 0.8, { octaves, to: 1 });
   }
 
-  // ---- 9〜16小節: トランペットとバイオリンが主題を受け取り、全員で鳴らす ----
-  p.note("cymbals", 128, 2300, 1, 1);
-  yield* p.line("trumpets", 8, THEME_HIGH, 0.8);
-  yield* p.line("violins", 8, THEME_HIGH, 0.85);
-  yield* p.line("violins", 8, THEME_HIGH, 0.55, { octaves: 1 });
-  yield* p.line("horns", 8, THEME_UNDER, 0.75);
-  yield* p.run("violasShort", 8, MARCH, 0.65, { octaves: 1 });
-  yield* p.run("violinsShort", 8, MARCH, 0.45, { octaves: 2, every: 2 });
-  yield* p.line("cellosMarc", 8, BASS, 0.85);
-  yield* p.line("basses", 8, BASS, 0.8, { octaves: -1, span: 0.8 });
-  yield* p.line("tuba", 8, BASS, 0.6, { octaves: -1, span: 0.8 });
-  // 旋律の「長・長・短短」に合わせて、トロンボーンが和音を打つ
-  const stabs = { Am: "A2+E3+C4", F: "A2+F3+C4", C: "G2+E3+C4", G: "G2+D3+B3", Dm: "A2+D3+A3", E: "G#2+E3+B3" };
-  yield* p.line("trombone", 8, MARCH.map((id) => `${stabs[id]}:6 ${stabs[id]}:6 ${stabs[id]}:2' ${stabs[id]}:2'`).join(" "), 0.68, { span: 0.8 });
-  yield* p.hold("choir", 8, MARCH, 0.6, { octaves: 1, to: 0.8 });
-  yield* p.line("flute", 8, "A5:2' -:14 | -:12 A5:1 B5:1 C6:1 D6:1 | E6:4 -:12", 0.7);
-  for (const [name, octaves] of [["flute", 0], ["clarinet", 0]]) {
-    yield* p.line(name, 11, `${flutter} | E6:4 -:12`, 0.8, { octaves });
-    yield* p.line(name, 15, climbUp, 0.8, { octaves });
+  // ---- 9〜16小節: トランペットとバイオリンが1オクターブ上で受け取り、全員で鳴らす ----
+  p.note("cymbals", 128, 2200, 1, 1);
+  yield* p.line("trumpets", 8, CHARGE, 0.95, { to: 1, octaves: 1, span: 0.88 });
+  yield* p.line("violins", 8, CHARGE, 0.9, { to: 1, octaves: 1 });
+  yield* p.line("horns", 8, CHARGE_UNDER, 0.55, { to: 0.7 });
+  yield* p.line("trombone", 8, CLIMB.map((id) => `${BLOCK[id]}:3> ${BLOCK[id]}:1' ${BLOCK[id]}:6> ${BLOCK[id]}:2' ${BLOCK[id]}:2' ${BLOCK[id]}:2'`).join(" "), 0.75, { to: 0.9, span: 0.7 });
+  yield* p.run("violinsShort", 8, CLIMB, 0.5, { octaves: 2, every: 2 });
+  yield* p.gallop("violasShort", 8, CLIMB, 0.8);
+  yield* p.line("cellosMarc", 8, BASS, 0.9);
+  yield* p.line("basses", 8, BASS, 0.85, { octaves: -1, span: 0.8 });
+  yield* p.line("tuba", 8, BASS, 0.75, { octaves: -1, span: 0.8 });
+  yield* p.hold("choir", 8, CLIMB, 0.55, { octaves: 1, to: 0.8 });
+  for (const name of ["flute", "clarinet"]) {
+    yield* p.line(name, 9, "-:12 A5:1 B5:1 C6:1 D6:1 | E6:4 -:12", 0.8);
+    yield* p.line(name, 11, `${flutter} | C6:4 -:12`, 0.85);
+    yield* p.line(name, 15, climbUp, 0.85);
   }
 
-  // ---- 17〜24小節: 弦が歌い、木管が応える。静かに入って、また高まる ----
-  p.note("cymbals", 256, 3000, 1, 0.5);
-  yield* p.line("violins", 16, BRIDGE, 0.62, { to: 0.92, span: 1 });
-  yield* p.line("violins", 16, BRIDGE, 0.4, { to: 0.75, octaves: 1, span: 1 });
-  yield* p.line("cellos", 16, BRIDGE_CELLO, 0.65, { to: 0.9, span: 1 });
-  yield* p.hold("violas", 16, LIFT, 0.4, { to: 0.7, span: 1 });
-  yield* p.line("basses", 16, "F2:8 C3:8 | G2:8 D3:8 | A2:8 E3:8 | C3:8 G2:8 | D3:8 A2:8 | A2:8 C3:8 | F2:8 A2:8 | E2:8 G#2:8", 0.6, { octaves: -1, to: 0.85 });
-  yield* p.arpeggio("harp", 16, LIFT, 0.6);
-  yield* p.line("oboe", 17, "-:8 D5:2 G5:2 B5:4 | -:16 | -:4 G5:2 E5:2 C5:2 E5:2 G5:4 | -:16 | -:8 C6:2 B5:2 A5:2 E5:2", 0.7);
-  yield* p.line("flute", 17, "-:8 G5:2 B5:2 D6:4 | -:16 | -:4 E6:2 C6:2 G5:2 C6:2 E6:4 | -:16 | -:8 E6:2 D6:2 C6:2 A5:2", 0.7);
-  yield* p.line("horns", 18, "E4:16 | E4:8 G4:8 | F4:16 | E4:16 | F4:8 A4:8 | G#4:8 B4:8", 0.4, { to: 0.85, span: 1 });
-  yield* p.hold("choir", 20, LIFT.slice(4), 0.45, { octaves: 1, to: 0.85 });
-  yield* p.run("violasShort", 20, LIFT.slice(4), 0.4, { octaves: 1, every: 2, to: 0.75 });
-  yield* p.line("trombone", 22, "A2+F3+C4:16 | G#2+E3+B3:16", 0.45, { to: 0.85, span: 1 });
-  for (const [name, octaves] of [["flute", 0], ["clarinet", -1]]) yield* p.line(name, 23, climbUp, 0.75, { octaves, to: 1 });
+  // ---- 17〜24小節: 長調の凱歌。歩みは止めずに、ラッパが遠くから応える ----
+  p.note("cymbals", 256, 2800, 1, 0.75);
+  yield* p.line("violins", 16, ANTHEM, 0.8, { to: 1, span: 1 });
+  yield* p.line("violas", 16, ANTHEM, 0.8, { to: 0.95, octaves: -1, span: 1 });
+  yield* p.line("horns", 16, ANTHEM, 0.65, { to: 0.95, octaves: -1, span: 1 });
+  yield* p.line("cellos", 16, ANTHEM_CELLO, 0.75, { to: 0.95, span: 1 });
+  yield* p.line("basses", 16, "F2:8 A2:8 | G2:8 B2:8 | C3:8 G2:8 | A2:8 E3:8 | F2:8 A2:8 | G2:8 B2:8 | C3:8 G2:8 | E2:8 G#2:8", 0.75, { octaves: -1, to: 0.9 });
+  yield* p.gallop("violinsShort", 16, TRIUMPH, 0.4, { octaves: 2, to: 0.65 });
+  yield* p.arpeggio("harp", 16, TRIUMPH, 0.6);
+  yield* p.line("trumpets", 17, "-:8 D4+G4:2'> D4+G4:1' D4+G4:1' G4+B4:4>", 0.65);
+  yield* p.line("trumpets", 19, "-:8 C4+E4:2'> C4+E4:1' C4+E4:1' E4+A4:4>", 0.65);
+  yield* p.line("trumpets", 21, "-:8 D4+G4:2'> D4+G4:1' D4+G4:1' G4+B4:4>", 0.75);
+  yield* p.line("trumpets", 23, "-:4 E4+B4:2'> E4+B4:1' E4+B4:1' G#4+B4:4> B4+E5:4>", 0.85);
+  yield* p.hold("choir", 20, TRIUMPH.slice(4), 0.6, { octaves: 1, to: 0.95 });
+  yield* p.line("trombone", 20, "A2+F3+C4:16 | G2+D3+B3:16 | G2+E3+C4:16 | G#2+E3+B3:16", 0.55, { to: 0.9, span: 1 });
+  for (const [name, octaves] of [["flute", 0], ["clarinet", -1]]) {
+    yield* p.line(name, 19, "-:8 A5:1 B5:1 C6:1 D6:1 E6:1 D6:1 C6:1 B5:1 | A5:2' -:14", 0.75, { octaves });
+    yield* p.line(name, 23, climbUp, 0.8, { octaves, to: 1 });
+  }
 
-  // ---- 25〜32小節: 低音が1段ずつ下りる上で、金管が呼びかけ、弦と木管が応える ----
-  p.note("cymbals", 384, 2300, 1, 1);
-  const call = "A4:6 E5:6 D5:2 C5:2 | -:16 | C5:6 E5:6 D5:2 C5:2 | -:16 | A4:6 F5:6 E5:2 D5:2 | -:16 | F5:4 E5:4 D5:4 F5:4 | E5:8 G#5:4 B5:4";
-  const answer = "-:16 | B4:2 C5:2 D5:2 B4:2 G#4:4 E4:4 | -:16 | D5:2 E5:2 F#5:2 D5:2 A4:4 F#4:4 | -:16 | E5:2 F5:2 G5:2 E5:2 C5:4 G4:4 | F5:4 E5:4 D5:4 F5:4 | E5:8 G#5:4 B5:4";
-  yield* p.line("trumpets", 24, call, 0.8, { to: 0.95 });
-  yield* p.line("horns", 24, "A3:6 E4:6 D4:2 C4:2 | B3:16 | C4:6 E4:6 D4:2 C4:2 | D4:16 | A3:6 F4:6 E4:2 D4:2 | E4:16 | A4:4 G4:4 F4:4 A4:4 | G#4:8 B4:4 E5:4", 0.75, { to: 0.95 });
-  yield* p.line("violins", 24, answer, 0.9, { to: 1 });
-  yield* p.line("violins", 24, answer, 0.6, { to: 0.75, octaves: 1 });
-  yield* p.line("flute", 24, answer, 0.75, { to: 0.9, octaves: 1 });
-  yield* p.line("clarinet", 24, answer, 0.75, { to: 0.9 });
-  yield* p.run("violasShort", 24, FALL, 0.6, { octaves: 1, to: 0.8 });
-  const under = "A2:6 A2:6 A2:4 | G#2:6 G#2:6 G#2:4 | G2:6 G2:6 G2:4 | F#2:6 F#2:6 F#2:4 | F2:6 F2:6 F2:4 | E2:6 E2:6 E2:4 | D3:6 D3:6 F2:4 | E2:6 E2:6 E2:4";
-  yield* p.line("cellosMarc", 24, under, 0.85, { to: 1 });
-  yield* p.line("basses", 24, under, 0.8, { octaves: -1, span: 0.85 });
-  yield* p.line("tuba", 24, under, 0.6, { octaves: -1, span: 0.85 });
-  yield* p.line("trombone", 24, "C3+E3+A3:16 | B2+E3+G#3:16 | C3+E3+A3:16 | D3+F#3+A3:16 | C3+F3+A3:16 | C3+E3+G3:16 | A2+D3+A3:16 | B2+E3+G#3:16", 0.5, { to: 0.8 });
-  yield* p.hold("choir", 24, FALL, 0.55, { octaves: 1, to: 0.9 });
+  // ---- 25〜32小節: ラッパが和音を駆け上がり、弦と木管がさらに上へ追いかける ----
+  p.note("cymbals", 384, 2200, 1, 1);
+  yield* p.line("trumpets", 24, FANFARE, 0.9, { to: 1, span: 0.86 });
+  yield* p.line("horns", 24, FANFARE, 0.9, { to: 1, octaves: -1, span: 0.86 });
+  const chase =
+    "A5:2' -:14 | G4:1 A4:1 B4:1 C5:1 D5:1 C5:1 B4:1 C5:1 D5:1 E5:1 F5:1 G5:1 A5:1 G5:1 A5:1 B5:1 | C6:2' -:14 |" +
+    "A4:1 B4:1 C5:1 D5:1 E5:1 D5:1 C5:1 D5:1 E5:1 F#5:1 G5:1 A5:1 B5:1 A5:1 B5:1 C6:1 | C6:2' -:14 |" +
+    "B4:1 C5:1 D5:1 E5:1 F5:1 E5:1 D5:1 E5:1 F5:1 G5:1 A5:1 B5:1 C6:1 B5:1 C6:1 D6:1";
+  yield* p.line("violinsMarc", 24, chase, 0.8, { to: 1 });
+  yield* p.line("violasMarc", 24, chase, 0.75, { to: 0.95, octaves: -1 });
+  yield* p.line("flute", 24, chase, 0.85, { to: 1 });
+  yield* p.line("clarinet", 24, chase, 0.8, { to: 1, octaves: -1 });
+  yield* p.line("violins", 30, "A5:4> F5:4> D5:4> F5:4> | E5:4> G#5:4> B5:8>", 1);
+  yield* p.gallop("violasShort", 24, RISE, 0.75, { to: 0.9 });
+  const under =
+    "A2:2'> A2:1' A2:1' A2:4 A2:4 A2:4 | B2:6 B2:6 B2:4 | C3:2'> C3:1' C3:1' C3:4 C3:4 C3:4 | D3:6 D3:6 D3:4 |" +
+    "F3:2'> F3:1' F3:1' F3:4 F3:4 F3:4 | G3:6 G3:6 G3:4 | D3:4 D3:4 F3:4 D3:4 | E3:4 E3:4 E2:8";
+  yield* p.line("cellosMarc", 24, under, 0.9, { to: 1 });
+  yield* p.line("basses", 24, under, 0.85, { octaves: -1, span: 0.85 });
+  yield* p.line("tuba", 24, under, 0.75, { octaves: -1, span: 0.85 });
+  yield* p.line("trombone", 24, RISE.map((id, n) => (n % 2 || n === 6 ? `${BLOCK[id]}:8 ${BLOCK[id]}:8>` : `${BLOCK[id]}:2'> ${BLOCK[id]}:1' ${BLOCK[id]}:1' ${BLOCK[id]}:4> ${BLOCK[id]}:4> ${BLOCK[id]}:4>`)).join(" "), 0.75, { to: 0.95, span: 0.9 });
+  yield* p.hold("choir", 24, RISE, 0.7, { octaves: 1, to: 1 });
 
-  // ---- 打楽器。拍を刻み続けるのではなく、節目を支える ----
-  for (const [bar, id] of [...MARCH, ...MARCH].entries()) yield* p.beat("timpani", bar, pitch(CHORDS[id][0]), bar < 8 ? "7.......4...3.3." : "8...4.4.6...4.4.");
-  for (const [bar, id] of LIFT.entries()) if (bar % 2 === 0) p.note("timpani", (16 + bar) * 16, pitch(CHORDS[id][0]), 1, 0.45 + bar * 0.04);
-  for (const [bar, tone] of ["A2", "G#2", "G2", "F#2", "F2", "E2", "D3"].entries()) yield* p.beat("timpani", 24 + bar, pitch(tone), "8.....6.....5.4.");
-  yield* p.roll("timpani", 7 * 16 + 8, 8, pitch("E2"), 0.25, 0.85);
-  yield* p.roll("timpani", 15 * 16 + 8, 8, pitch("E2"), 0.3, 0.7);
-  yield* p.roll("timpani", 23 * 16, 16, pitch("E2"), 0.2, 0.9);
-  yield* p.roll("timpani", 31 * 16, 16, pitch("E2"), 0.3, 1);
-  for (const bar of [0, 2, 4, 6]) yield* p.beat("bassDrum", bar, DRUM, "7...............");
-  for (let bar = 8; bar < 16; bar++) yield* p.beat("bassDrum", bar, DRUM, "8.....5.........");
-  for (const bar of [16, 20]) yield* p.beat("bassDrum", bar, DRUM, "5...............");
-  for (let bar = 24; bar < 32; bar++) yield* p.beat("bassDrum", bar, DRUM, "9.....7.....6...");
-  yield* p.beat("snare", 8, SNARE, "6..23.2.5..23.23".repeat(7) + "6..23.2.4.4.5566");
-  yield* p.roll("snare", 22 * 16, 32, SNARE, 0.05, 0.6);
-  yield* p.beat("snare", 24, SNARE, "6..23.6.2.3.5.33".repeat(6) + "6..23.6.2.3.5555");
-  yield* p.roll("snare", 31 * 16, 16, SNARE, 0.15, 0.75);
-  for (const [bar, vel] of [[4, 0.4], [12, 0.8], [28, 0.8]]) {
-    p.note("cymbals", bar * 16, 2900, 1, vel);
+  // ---- 打楽器。行進の小太鼓が、最初から最後まで先頭に立つ ----
+  const root = (id) => pitch(CHORDS[id][0]);
+  for (const [bar, id] of [...CLIMB, ...CLIMB].entries()) yield* p.beat("timpani", bar, root(id), bar < 8 ? "8.......5...5.5." : "9..58...6...6.6.");
+  for (const [bar, id] of TRIUMPH.entries()) yield* p.beat("timpani", 16 + bar, root(id), "6.......4.......");
+  for (const [bar, tone] of ["A2", "B2", "C3", "D3", "F2", "G2", "D3"].entries()) yield* p.beat("timpani", 24 + bar, pitch(tone), bar % 2 ? "9.......6...6.6." : "8.669...8...8...");
+  yield* p.roll("timpani", 7 * 16 + 8, 8, pitch("E2"), 0.3, 0.9);
+  yield* p.roll("timpani", 15 * 16 + 8, 8, pitch("E2"), 0.3, 0.8);
+  yield* p.roll("timpani", 23 * 16, 16, pitch("E2"), 0.25, 1);
+  yield* p.roll("timpani", 31 * 16, 16, pitch("E2"), 0.35, 1);
+  for (let bar = 0; bar < 32; bar++) yield* p.beat("bassDrum", bar, DRUM, bar < 8 ? "8.......4......." : bar < 16 ? "9.......7......." : bar < 24 ? "6.......3......." : "9.......7...6...");
+  const march = "8..34.3.7..34.33";
+  const flourish = "8..34.3.5.5.5667";
+  yield* p.beat("snare", 0, SNARE, march.repeat(3) + flourish + march.repeat(3) + flourish, 0.85);
+  yield* p.beat("snare", 8, SNARE, march.repeat(3) + flourish + march.repeat(3) + flourish);
+  yield* p.beat("snare", 16, SNARE, march.repeat(3) + flourish + march.repeat(2), 0.6);
+  yield* p.roll("snare", 22 * 16, 32, SNARE, 0.1, 0.8);
+  for (const bar of [24, 26, 28]) yield* p.beat("snare", bar, SNARE, "8.558...8...8..." + "8..34.3.7.555667");
+  yield* p.beat("snare", 30, SNARE, "8..38..38..38.55");
+  yield* p.roll("snare", 31 * 16, 16, SNARE, 0.2, 0.9);
+  for (const [bar, vel] of [[4, 0.7], [12, 0.9], [20, 0.7], [26, 0.8], [28, 0.9], [30, 0.8]]) {
+    p.note("cymbals", bar * 16, 2700, 1, vel);
     yield;
   }
   for (const bar of [7, 15, 31]) {
-    p.note("swell", bar * 16 + 4, 3000, 12, 0.7);
+    p.note("swell", bar * 16 + 4, 3000, 12, 0.8);
     yield;
   }
   p.note("swell", 22 * 16, 3000, 32, 0.8);
@@ -326,22 +362,23 @@ function* battle() {
 
   const body = yield* p.finish(0.135);
 
-  // ---- 前奏2小節。「BATTLE!」の文字が出ている間に、金管が鳴り、弦と木管が駆け上がる ----
-  const i = new Player(bpm, 2, false);
-  i.note("cymbals", 0, 2300, 1, 0.9);
-  yield* i.line("trumpets", 0, "B4:6> C5:6> E5:4> | E5:15", 0.8, { to: 0.9 });
-  yield* i.line("horns", 0, "E3+B3+E4:6> F3+C4+F4:6> G#3+D4+G#4:4> | E3+B3+G#4:15", 0.75);
-  yield* i.line("trombone", 0, "E2+B2+G#3:6> F2+C3+A3:6> G#2+D3+B3:4> | E2+B2+G#3:15", 0.75);
-  for (const name of ["tuba", "basses"]) yield* i.line(name, 0, "E2:6> F2:6> G#2:4> | E2:15", 0.75, { octaves: name === "tuba" ? 0 : -1 });
+  // ---- 前奏2小節。「BATTLE!」の文字が出ている間に、金管が開戦を告げ、弦と木管が駆け上がる ----
+  const i = new Player(bpm, 2, false, front);
+  i.note("cymbals", 0, 2200, 1, 1);
+  yield* i.line("trumpets", 0, "E4+G#4+B4:3> E4+G#4+B4:1 E4+G#4+B4:4> F4+A4+C5:4> G#4+B4+D5:4> | G#4+B4+E5:15>", 0.85, { to: 0.95 });
+  yield* i.line("horns", 0, "E3+B3+E4:3> E3+B3+E4:1 E3+B3+E4:4> F3+C4+F4:4> G#3+D4+G#4:4> | E3+B3+G#4:15>", 0.8);
+  yield* i.line("trombone", 0, "E2+B2+G#3:3> E2+B2+G#3:1 E2+B2+G#3:4> F2+C3+A3:4> G#2+D3+B3:4> | E2+B2+G#3:15>", 0.85);
+  for (const name of ["tuba", "basses"]) yield* i.line(name, 0, "E2:3> E2:1 E2:4> F2:4> G#2:4> | E2:15", 0.8, { octaves: name === "tuba" ? 0 : -1 });
   const scale = "E4:1 F4:1 G#4:1 A4:1 B4:1 C5:1 D5:1 E5:1 F5:1 G#5:1 A5:1 B5:1 C6:1 D6:1 E6:1 G#6:1";
   yield* i.line("violinsMarc", 1, scale, 0.65, { to: 1 });
   yield* i.line("violasMarc", 1, scale, 0.65, { to: 1, octaves: -1 });
   yield* i.line("flute", 1, scale, 0.65, { to: 1 });
   yield* i.line("clarinet", 1, scale, 0.65, { to: 1, octaves: -1 });
-  yield* i.beat("timpani", 0, pitch("E2"), "9.....9.....9.66");
-  yield* i.beat("bassDrum", 0, DRUM, "9.....8.....8...");
+  yield* i.beat("timpani", 0, pitch("E2"), "9..69...9...9.66");
+  yield* i.beat("bassDrum", 0, DRUM, "9...8...8...8...");
+  yield* i.beat("snare", 0, SNARE, "8..58...8...8.66");
   yield* i.roll("timpani", 16, 16, pitch("E2"), 0.4, 1);
-  yield* i.roll("snare", 16, 16, SNARE, 0.15, 0.7);
+  yield* i.roll("snare", 16, 16, SNARE, 0.2, 0.9);
   i.note("swell", 16, 3000, 16, 0.9);
   const intro = yield* i.finish(0, body.gain);
 
@@ -349,7 +386,7 @@ function* battle() {
   return {
     intro: { ...intro, seconds: 32 * i.step },
     body,
-    // 毎回同じところから始めると飽きるので、バトルごとに頭を変える（ホルンの主題 → 掛け合い → 全員の主題）
+    // 毎回同じところから始めると飽きるので、バトルごとに頭を変える（金管の主題 → ファンファーレ → 全員の主題）
     cues: [0, 24, 8].map((bar) => bar * 16 * p.step),
   };
 }
