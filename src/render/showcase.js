@@ -22,6 +22,8 @@ const MAX_SPIN = 6;
 /** 顔アイコンの1辺（ピクセル）と、撮る向き */
 const FACE_SIZE = 176;
 const FACE_YAW = -0.38;
+/** 鼻先の長い顔は、横を向かせたほうが形が分かる */
+const GIANT_FACE_YAW = -0.8;
 /** アイコンは望遠で撮る。輪郭線は画角に対する太さなので、狭いほど縮小しても残る太い線になる */
 const FACE_FOV = 6;
 
@@ -134,12 +136,12 @@ export class Showcase {
     if (!this.renderer || this.active) return null;
 
     this._place(characterOf(typeId, team));
-    this.motion.model.rotation.y = FACE_YAW;
-    const { x, y, side } = faceFrame(this.motion);
+    this.motion.model.rotation.y = this.motion.def.giant ? GIANT_FACE_YAW : FACE_YAW;
+    const { x, y, z, side } = faceFrame(this.motion);
     const cam = this.faceCamera;
     const distance = side / 2 / Math.tan(THREE.MathUtils.degToRad(FACE_FOV / 2));
-    cam.position.set(x, y + distance * 0.1, distance);
-    cam.lookAt(x, y, 0);
+    cam.position.set(x, y + distance * 0.1, z + distance);
+    cam.lookAt(x, y, z);
 
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(FACE_SIZE, FACE_SIZE, false);
@@ -287,14 +289,17 @@ function measure(model) {
 
 /** 顔アイコンに入れる正方形。首の少し下（獣はあごの下）から、帽子や角のてっぺんまで */
 function faceFrame({ model, rig, bones, def }) {
-  const head = Object.keys(rig).indexOf("head");
+  const { giant } = def;
+  const names = Object.keys(rig);
+  const parts = (giant ? ["head", "jaw"] : ["head"]).map((name) => names.indexOf(name));
   const box = new THREE.Box3();
-  eachVertex(model, (p, bone) => bone === head && box.expandByPoint(p));
+  eachVertex(model, (p, bone) => parts.includes(bone) && box.expandByPoint(p));
   const neck = bones.head.getWorldPosition(new THREE.Vector3()).y;
   // 長い髪やたてがみは首より下まで届くので、下端は首の高さで決める
   const bottom = def.beast ? box.min.y - 0.02 : neck - 0.07 * model.scale.y;
-  const side = Math.max(box.max.y - bottom, (box.max.x - box.min.x) * 0.92) * 1.06;
-  return { x: (box.min.x + box.max.x) / 2, y: (box.max.y + bottom) / 2, side };
+  const side = Math.max(box.max.y - bottom, (box.max.x - box.min.x) * (giant ? 1 : 0.92)) * 1.06;
+  // 首の長い大きなコマは、頭が体よりずっと前にある。頭の位置に合わせて下がる
+  return { x: (box.min.x + box.max.x) / 2, y: (box.max.y + bottom) / 2, z: giant ? (box.min.z + box.max.z) / 2 : 0, side };
 }
 
 /** 足元のやわらかい影 */

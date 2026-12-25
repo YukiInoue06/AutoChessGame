@@ -199,6 +199,10 @@ function setupPrep() {
     });
     views.set(u.uid, new UnitView(u, stage.unitLayer));
   }
+
+  // 背の高いボスは、頭と体力バーが上の情報欄に隠れないところまでカメラを引く
+  const giant = [...views.values()].find((v) => v.def.giant);
+  stage.setHeadroom(giant ? { at: giant.worldPos(giant.topHeight), px: () => hud.topbarBottom } : null);
 }
 
 /**
@@ -433,10 +437,10 @@ function handleEvent(type, p) {
       if (!v) break;
       // 跳躍系の移動パターンは大きく弧を描く
       const isLeap = p.unit.def.move.kind === "jump";
-      v.moveTo(p.from, p.to, {
-        arc: isLeap ? 0.55 : 0.16,
-        duration: Math.min(0.34, p.unit.moveInterval * 0.6),
-      });
+      const { giant } = v.def;
+      const duration = Math.min(giant ? 0.6 : 0.34, p.unit.moveInterval * 0.6);
+      v.moveTo(p.from, p.to, { arc: isLeap ? 0.55 : giant ? 0.05 : 0.16, duration });
+      if (giant) effects.after(duration * 0.9, () => fx.stomp(effects, v));
       break;
     }
 
@@ -469,7 +473,7 @@ function handleEvent(type, p) {
         v?.flash(type === DamageType.MAGIC ? 1.2 : 1);
         // スキルに巻き込まれた全員に、攻撃した側の印を付ける
         const by = p.skill && viewOf(p.source);
-        if (by && unit !== p.source) fx.land(effects, by.def, p.source.typeId, headPos(unit, 0), 0.75);
+        if (by && unit !== p.source) fx.land(effects, by.def, p.source.typeId, headPos(unit, 0), 0.75, { skill: true });
         // 大きなコマには一度に何人もの数字が出るので、体の上へ散らす
         const wide = (unit.tile.size ?? 1) > 1;
         effects.floatingText(headPos(unit, wide ? -0.3 : 0.34), String(amount), DAMAGE_COLOR[type] ?? "#fff", {
@@ -517,9 +521,13 @@ function handleEvent(type, p) {
         v.pulse(0xffe27a);
         v.castSkill(p.target?.tile);
         fx.cast(effects, v);
-        effects.floatingText(headPos(p.unit, 0.6), p.name, "#ffe27a", {
-          scale: 0.5,
-          rise: 0.6,
+        // 背の高いコマは、技の名前が頭上の体力バーに重ならないところで止める
+        const { giant } = v.def;
+        effects.floatingText(headPos(p.unit, giant ? 0.3 : 0.6), p.name, "#ffe27a", {
+          scale: giant ? 0.85 : 0.5,
+          rise: giant ? 0.15 : 0.6,
+          spread: giant ? 0.3 : 1,
+          front: true,
           life: 1.1,
         });
       }
@@ -582,6 +590,15 @@ function handleEvent(type, p) {
       if (!v) break;
       v.faceTile(p.target.tile);
       fx.snipe(effects, v, headPos(p.target, 0), p.delay);
+      break;
+    }
+
+    // ドラゴンのブレス
+    case "breath": {
+      const v = viewOf(p.unit);
+      if (!v) break;
+      v.faceTowards(new THREE.Vector3(p.dir.dc, 0, p.dir.dr));
+      fx.breath(effects, v, p.dir, p.reach, p.delay);
       break;
     }
 

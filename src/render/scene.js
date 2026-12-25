@@ -248,7 +248,8 @@ export async function createStage(canvas, report) {
 
   const controls = new OrbitControls(camera, canvas);
   // 盤とベンチ列をまとめた中心を見る
-  controls.target.set(0, 0.2, BENCH_Z / 2 + 0.3);
+  const LOOK_AT = new THREE.Vector3(0, 0.2, BENCH_Z / 2 + 0.3);
+  controls.target.copy(LOOK_AT);
   controls.enableDamping = true;
   controls.dampingFactor = 0.075;
   controls.enablePan = false;
@@ -424,9 +425,41 @@ export async function createStage(canvas, report) {
 
     // 回転を固定したので画角は決め打ちできる。遠すぎる場合も寄せて、
     // 盤と控え列が画面いっぱいに写るようにする（縦画面ほど効く）。
-    const offset = camera.position.clone().sub(controls.target);
-    camera.position.copy(controls.target).add(offset.setLength(need));
+    const back = camera.position.clone().sub(controls.target).normalize();
+    const { shift, distance } = makeHeadroom(back, need, Math.tan(halfFov));
+    controls.target.copy(LOOK_AT).add(shift);
+    camera.position.copy(controls.target).addScaledVector(back, distance);
     controls.update();
+  }
+
+  /** 背の高いコマの頭と、それより上に見せてはいけない画面の高さ */
+  let headroom = null;
+
+  /**
+   * 背の高いコマが画面の上の情報欄に隠れるときは、盤の手前の端の位置を変えずに、隠れないところまで引く。
+   * @param {{at: THREE.Vector3, px: () => number}|null} next at は頭の上のワールド座標、
+   *   px は情報欄の下端（画面の上からのピクセル数）。null で元の画角に戻す
+   */
+  function setHeadroom(next) {
+    if (!next && !headroom) return;
+    headroom = next;
+    fitCamera();
+  }
+
+  function makeHeadroom(back, need, tan) {
+    const shift = new THREE.Vector3();
+    if (!headroom) return { shift, distance: need };
+    const forward = back.clone().negate();
+    const up = new THREE.Vector3(0, 1, 0).addScaledVector(forward, -forward.y).normalize();
+    // カメラから見た、注視点からの高さ u と奥行き f
+    const seen = (p) => ({ u: p.clone().sub(LOOK_AT).dot(up), f: p.clone().sub(LOOK_AT).dot(forward) });
+    const head = seen(headroom.at);
+    const near = seen(new THREE.Vector3(0, 0, BENCH_Z - 0.9));
+    const top = 1 - (2 * headroom.px()) / (canvas.clientHeight || window.innerHeight);
+    const bottom = near.u / (tan * (need + near.f));
+    if (head.u / (tan * (need + head.f)) <= top) return { shift, distance: need };
+    const distance = ((head.u - near.u) / tan - top * head.f + bottom * near.f) / (top - bottom);
+    return { shift: up.multiplyScalar(near.u - bottom * tan * (distance + near.f)), distance };
   }
 
   function resize() {
@@ -479,6 +512,7 @@ export async function createStage(canvas, report) {
     highlightOne,
     clearHighlights,
     resize,
+    setHeadroom,
     warmUp,
     render,
   };

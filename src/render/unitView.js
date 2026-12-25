@@ -133,9 +133,9 @@ export class UnitView {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
     );
-    const wide = this.size > 1 ? 1.8 : 1;
+    const wide = this.size > 1 ? 1.2 + this.size * 0.3 : 1;
     sprite.scale.set(0.96 * wide, 0.312 * wide, 1);
-    sprite.position.y = this.height + 0.2 * wide;
+    sprite.position.y = this.height + (this.def.giant ? 0.05 : 0.2 * wide);
     sprite.renderOrder = 10;
     this.barSprite = sprite;
     this.group.add(sprite);
@@ -207,7 +207,10 @@ export class UnitView {
   /** 指定方向を向く（+Z 基準） */
   faceTowards(dir) {
     if (dir.lengthSq() < 1e-5) return;
-    this.targetYaw = Math.atan2(dir.x, dir.z);
+    const yaw = Math.atan2(dir.x, dir.z);
+    // 長い体を斜めに向けると、占めるマスからはみ出す。体は前後左右へ向け、残りは首で狙う
+    this.targetYaw = this.def.giant ? Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2) : yaw;
+    this.motion.aim = yaw - this.targetYaw;
   }
 
   faceTile(tile) {
@@ -354,7 +357,8 @@ export class UnitView {
     if (a.flash > 0) {
       a.flash = Math.max(0, a.flash - dt);
       // スキルの光は長く続くので、被弾の点滅より弱くする
-      const strength = this.pulseColor ? 0.2 : 0.42;
+      // 大きな体は画面を広く占め、一度に何人からも殴られる。同じ強さで光らせるとちらつく
+      const strength = (this.pulseColor ? 0.2 : 0.42) * (this.def.giant ? 0.35 : 1);
       glow.copy(this.pulseColor ?? WHITE).multiplyScalar(Math.min(1, a.flash / 0.16) * strength);
       if (a.flash === 0) {
         this.pulseColor = null;
@@ -398,6 +402,11 @@ export class UnitView {
     return this.height * 0.6;
   }
 
+  /** 頭上のバーまで含めた、てっぺんの高さ */
+  get topHeight() {
+    return this.barSprite.position.y + this.barSprite.scale.y / 2;
+  }
+
   /** 弾の出る場所（弓・杖の先・銃口など） */
   muzzle() {
     const { muzzle } = this.def;
@@ -406,7 +415,7 @@ export class UnitView {
 
   /** 体の向き（+Z 基準の角度）。振り向き途中なら、向き終わる先 */
   get yaw() {
-    return this.targetYaw ?? this.model.rotation.y;
+    return (this.targetYaw ?? this.model.rotation.y) + this.motion.aim;
   }
 }
 

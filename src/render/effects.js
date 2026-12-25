@@ -536,7 +536,7 @@ export class Effects {
    * 浮かび上がるダメージ数値。
    * 乱戦だと数字が重なって読めなくなるので、出現位置は広めに散らす。
    */
-  floatingText(pos, text, color, { scale = 0.62, rise = 1.1, life = 0.75, spread = 1 } = {}) {
+  floatingText(pos, text, color, { scale = 0.62, rise = 1.1, life = 0.75, spread = 1, front = false } = {}) {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: textTexture(text, color),
@@ -550,7 +550,7 @@ export class Effects {
     sprite.position.x += (Math.random() - 0.5) * 0.55 * spread;
     sprite.position.y += (Math.random() - 0.5) * 0.3 * spread;
     sprite.position.z += (Math.random() - 0.5) * 0.4;
-    sprite.renderOrder = 20;
+    sprite.renderOrder = front ? 21 : 20; // 技の名前は、ダメージの数字より手前に
     this._put(sprite, "text", life, { rise, scale });
   }
 

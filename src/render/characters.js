@@ -1,5 +1,5 @@
 /**
- * 全28体（ミニゴーレムとボスを含む）のトゥーン調キャラクター。
+ * 全29体（ミニゴーレムとボスを含む）のトゥーン調キャラクター。
  *
  * 外部モデルは使わず、sculpt.js の部品を骨に貼り付けて作る。
  * 頭を大きくした2頭身で、帽子・武器・マントの形と、ユニット固有色の衣装で見分ける。
@@ -77,6 +77,33 @@ function beastRig({ leg = 0.2, len = 0.34, head = [0, 0.16, 0.13], wide = 0.09 }
     rig[`arm${s}`] = { parent: "chest", at: [k * wide, y - 0.02, front] };
     rig[`leg${s}`] = { parent: "hips", at: [k * wide, y - 0.02, -front] };
     rig[`wing${s}`] = { parent: "chest", at: [k * 0.06, y + 0.1, front - 0.08] };
+  }
+  return rig;
+}
+
+/**
+ * ドラゴンの骨組み。首と尾は2本ずつ、翼は付け根と先で折れる。
+ * 体は4マス四方に収める（盤に置くと、ここでの 0.86 が4マスぶん）。
+ */
+function dragonRig() {
+  const head = [0, 0.47, 0.31];
+  const rig = {
+    root: { parent: null, at: [0, 0, 0] },
+    hips: { parent: "root", at: [0, 0.2, -0.12] },
+    chest: { parent: "hips", at: [0, 0.23, 0.08] },
+    neck: { parent: "chest", at: [0, 0.3, 0.15] },
+    nape: { parent: "neck", at: [0, 0.41, 0.2] },
+    head: { parent: "nape", at: head },
+    ...faceBones([0, 0.475, 0.33], [0.045, 0.045, 0.06]),
+    jaw: { parent: "head", at: [0, 0.452, 0.335] },
+    tail: { parent: "hips", at: [0, 0.19, -0.24] },
+    tailTip: { parent: "tail", at: [0.12, 0.08, -0.36] },
+  };
+  for (const [s, k] of SIDES) {
+    rig[`arm${s}`] = { parent: "chest", at: [k * 0.155, 0.2, 0.12] };
+    rig[`leg${s}`] = { parent: "hips", at: [k * 0.155, 0.2, -0.07] };
+    rig[`wing${s}`] = { parent: "chest", at: [k * 0.07, 0.34, 0.0] };
+    rig[`tip${s}`] = { parent: `wing${s}`, at: [k * 0.25, 0.53, -0.06] };
   }
   return rig;
 }
@@ -1283,7 +1310,8 @@ const CHARACTERS = {
   },
 
   // ------------------------------------------------------------ ボス
-  // 大きさは、占めるマス（units.js の size）に合わせて UnitView が掛ける
+  // 大きさは、占めるマス（units.js の size）に合わせて UnitView が掛ける。
+  // fine は、大きく映るぶん曲面を細かくする倍率。giant は、重い体らしくゆっくり動く
 
   bossGolem: {
     attack: "slam", skill: "slam", stance: "fist", trail: "crush", size: 0.98,
@@ -1348,6 +1376,120 @@ const CHARACTERS = {
       }
     },
   },
+
+  bossDragon: {
+    attack: "dragon", skill: "breath", stance: "beast", trail: "claw", skillHit: "fire", beast: true, giant: true, muzzle: ["jaw", [0, 0.0, 0.13]],
+    rig: dragonRig, fine: 1.5, size: 1.06,
+    make(s, c) {
+      const deep = darker(c, 0.42);
+      const belly = 0xf3cf8e;
+      const plateHue = mix(belly, 0xb9763a, 0.4);
+      const horn = 0xf4e6c6;
+      const web = mix(c, 0xff8a2e, 0.42);
+      const at = (bone) => s.rig[bone].at;
+      /** 骨の付け根から見た位置に直す */
+      const from = (bone, points) => points.map((p) => p.map((v, i) => v - at(bone)[i]));
+
+      // 胴。腰から胸へ太くなる
+      const spine = { from: "hips", to: "chest", weight: (x, y, z) => z / 0.2 };
+      s.add(tube(from("hips", [[0, 0.19, -0.27], [0, 0.215, -0.12], [0, 0.235, 0.06], [0, 0.27, 0.17]]), [0.075, 0.155, 0.17, 0.11], { seg: 14, steps: 12 }), spine, c);
+      // 腹の甲板。前から見えるように、胸からのどへ重ねて並べる
+      for (const [y, z, w, tilt] of [[0.1, 0.14, 0.11, 1.15], [0.145, 0.2, 0.116, 0.85], [0.2, 0.236, 0.11, 0.5], [0.255, 0.25, 0.094, 0.3]]) {
+        s.add(ball(w, 0.036, 0.04, 14), "chest", belly, from("chest", [[0, y, z]])[0], { rot: [-tilt, 0, 0], fade: { to: plateHue, weight: (x, py) => -py * 22 } });
+      }
+
+      // 首。2本の骨でしなる
+      s.add(tube(from("neck", [[0, 0.24, 0.1], [0, 0.32, 0.165], [0, 0.4, 0.2], [0, 0.43, 0.215]]), [0.105, 0.085, 0.068, 0.062], { seg: 12, steps: 9 }), { from: "neck", to: "nape", weight: (x, y) => (y - 0.03) / 0.09 }, c);
+      s.add(tube(from("nape", [[0, 0.39, 0.195], [0, 0.44, 0.24], [0, 0.475, 0.31]]), [0.067, 0.063, 0.064], { seg: 12, steps: 7 }), { from: "nape", to: "head", weight: (x, y) => (y - 0.03) / 0.04 }, c);
+      for (const [y, z, w, tilt] of [[0.305, 0.243, 0.066, 0.25], [0.35, 0.258, 0.056, 0.35], [0.39, 0.272, 0.05, 0.5]]) {
+        s.add(ball(w, 0.03, 0.03, 12), y < 0.38 ? "neck" : "nape", belly, from(y < 0.38 ? "neck" : "nape", [[0, y, z]])[0], { rot: [-tilt, 0, 0], fade: { to: plateHue, weight: (x, py) => -py * 26 } });
+      }
+
+      // 頭。角ばった額と、太い鼻づら
+      const head = skull(0.088, 0.074, 0.085, { chin: 0 });
+      const face = from("head", [at("eyes")])[0];
+      s.add(head.geometry(20), "head", c, face);
+      s.add(tube([[0, 0, 0], [0, -0.006, 0.06], [0, -0.012, 0.118]], [0.066, 0.056, 0.042], { seg: 12, steps: 7, flat: 1.12 }), "head", c, [0, 0.002, 0.075]);
+      s.add(tube([[0, 0, 0], [0, 0.004, 0.05], [0, -0.004, 0.1]], [0.02, 0.019, 0.012], { seg: 8 }), "head", deep, [0, 0.055, 0.085], { line: false });
+      s.add(tube([[0, 0, 0], [0, -0.006, 0.06], [0, 0.0, 0.112]], [0.05, 0.046, 0.034], { seg: 11, steps: 6, flat: 1.1 }), "jaw", c, [0, -0.02, 0.05]);
+      s.add(tube([[0, 0, 0], [0, -0.004, 0.09]], [0.036, 0.024], { seg: 8 }), "jaw", 0x8c1c2a, [0, 0.0, 0.055], { line: false });
+      s.add(tube([[0, 0, 0], [0, 0.006, 0.07]], [0.018, 0.012], { seg: 7 }), "jaw", 0xf08a7a, [0, 0.022, 0.065], { line: false });
+      for (const [, k] of SIDES) {
+        // 鼻の穴・牙・頬の棘
+        s.add(ball(0.015, 0.012, 0.014), "head", c, [k * 0.024, 0.02, 0.19]);
+        s.add(ball(0.007, 0.006, 0.006), "head", 0x2a1018, [k * 0.027, 0.02, 0.203], { line: false });
+        for (const [x, z, h] of [[0.036, 0.17, 0.034], [0.05, 0.125, 0.026]]) s.add(cone(0.009, h, 7).rotateX(Math.PI), "head", WHITE, [k * x, -0.048, z], { line: false });
+        s.add(cone(0.008, 0.026, 7), "jaw", WHITE, [k * 0.03, 0.02, 0.135], { line: false });
+        for (const [y, z, len] of [[0.02, 0.01, 0.07], [-0.02, 0.0, 0.055]]) s.add(lock([[0, 0, 0], [k * len * 0.5, 0.004, -len * 0.4], [k * len * 0.95, 0.02, -len]], 0.02, { up: [0, 1, 0.3], thick: 0.7, root: 0.8 }), "head", deep, [k * 0.072, y, z]);
+        // 後ろへ反る大きな角と、小さな角
+        s.add(tube([[0, 0, 0], [k * 0.035, 0.05, -0.05], [k * 0.05, 0.075, -0.13], [k * 0.04, 0.13, -0.19]], [0.027, 0.024, 0.016, 0.003], { seg: 10, steps: 10 }), "head", horn, [k * 0.045, 0.055, -0.005], { fade: { to: 0x9a6a4a, weight: (x, y) => 1 - y * 14 } });
+        s.add(tube([[0, 0, 0], [k * 0.03, 0.02, -0.03], [k * 0.05, 0.05, -0.05]], [0.014, 0.011, 0.002], { seg: 8 }), "head", horn, [k * 0.074, 0.035, 0.0]);
+        // 目の上に張り出す、うろこのひさし
+        s.add(tube([[k * 0.018, 0.034, 0.088], [k * 0.05, 0.052, 0.076], [k * 0.085, 0.062, 0.03]], [0.009, 0.012, 0.004], { seg: 8, steps: 6 }), "head", deep, [face[0], face[1] + 0.006, face[2] - 0.004]);
+      }
+      drawEyes(s, head, { x: 0.049, y: 0.016, w: 0.026, h: 0.029, slant: 0.4, lid: 0.12, lash: 0, iris: 0xffc21a, white: 0xfff2b8 });
+
+      // 背びれ。首から尾の先まで1列に並ぶ
+      const fin = (bone, [y, z], h, lean) => s.add(plate([[-0.032, 0], [0.036, 0], [0.012, h * 0.55], [-0.02, h]], 0.016, 0.005).rotateY(-Math.PI / 2), bone, deep, from(bone, [[0, y, z]])[0], { rot: [lean, 0, 0] });
+      fin("nape", [0.485, 0.2], 0.065, -0.75);
+      fin("neck", [0.43, 0.145], 0.07, -0.85);
+      fin("neck", [0.375, 0.1], 0.08, -0.7);
+      fin("chest", [0.36, 0.035], 0.09, -0.25);
+      fin("chest", [0.355, -0.035], 0.095, -0.1);
+      fin("hips", [0.33, -0.11], 0.09, 0.05);
+      fin("hips", [0.295, -0.18], 0.075, 0.25);
+
+      // 尾。根元から先へ、横へ曲がりながら細くなる
+      s.add(tube(from("tail", [[0, 0.2, -0.2], [0.02, 0.15, -0.29], [0.1, 0.085, -0.36], [0.17, 0.06, -0.37]]), [0.09, 0.07, 0.048, 0.04], { seg: 11, steps: 10 }), { from: "tail", to: "tailTip", weight: (x) => (x - 0.07) / 0.08 }, c);
+      s.add(tube(from("tailTip", [[0.14, 0.066, -0.368], [0.26, 0.05, -0.35], [0.35, 0.07, -0.26], [0.375, 0.1, -0.17]]), [0.043, 0.034, 0.022, 0.012], { seg: 10, steps: 9 }), "tailTip", c);
+      s.add(plate([[0, 0.12], [0.052, 0.015], [0.022, -0.02], [0, 0], [-0.022, -0.02], [-0.052, 0.015]], 0.02, 0.006), "tailTip", deep, from("tailTip", [[0.378, 0.108, -0.155]])[0], { rot: [1.25, 0, 0] });
+      for (const [x, y, z, h] of [[0.05, 0.19, -0.3, 0.055], [0.13, 0.125, -0.365, 0.045]]) s.add(cone(0.018, h, 6), "tail", deep, from("tail", [[x, y, z]])[0], { rot: [-0.3, 0, 0.1] });
+      for (const [x, y, z, h] of [[0.23, 0.085, -0.355, 0.04], [0.315, 0.09, -0.305, 0.034]]) s.add(cone(0.014, h, 6), "tailTip", deep, from("tailTip", [[x, y, z]])[0]);
+
+      for (const [n, k] of SIDES) {
+        // 太ももと後ろ脚
+        s.add(ball(0.07, 0.1, 0.095, 14), `leg${n}`, c, [k * 0.022, -0.02, -0.01]);
+        s.add(tube([[k * 0.03, -0.06, -0.02], [k * 0.04, -0.12, -0.035], [k * 0.04, -0.165, 0.0]], [0.055, 0.04, 0.038], { seg: 9 }), `leg${n}`, c);
+        s.add(ball(0.056, 0.03, 0.075, 12), `leg${n}`, c, [k * 0.042, -0.172, 0.03]);
+        // 肩と前脚。胸の前に踏ん張る
+        s.add(ball(0.062, 0.076, 0.07, 14), `arm${n}`, c, [k * 0.018, 0.01, 0.0]);
+        s.add(tube([[k * 0.028, 0, 0], [k * 0.05, -0.08, -0.01], [k * 0.048, -0.165, 0.03]], [0.052, 0.037, 0.034], { seg: 9 }), `arm${n}`, c);
+        s.add(ball(0.052, 0.03, 0.062, 12), `arm${n}`, c, [k * 0.05, -0.172, 0.052]);
+        for (const bone of [`leg${n}`, `arm${n}`]) {
+          const z = bone[0] === "l" ? 0.09 : 0.102;
+          for (const i of [-1, 0, 1]) s.add(cone(0.012, 0.042, 7).rotateX(Math.PI / 2 + 0.3), bone, horn, [k * 0.046 + i * 0.03, -0.18, z + (i ? 0 : 0.012)]);
+        }
+        // 肩と腿に、後ろへ流れるうろこ
+        for (const [bone, x, y, z, w] of [["arm", 0.035, 0.075, 0.04, 0.036], ["arm", 0.066, 0.045, 0.045, 0.036], ["arm", 0.072, 0.0, 0.05, 0.03], ["leg", 0.05, 0.07, 0.045, 0.036], ["leg", 0.082, 0.035, 0.05, 0.034]]) {
+          s.add(lock([[0, 0, 0], [k * 0.012, 0.008, -0.045], [k * 0.02, 0.012, -0.1]], w, { up: [k, 0.6, 0], thick: 0.45, root: 0.6 }), `${bone}${n}`, deep, [k * x, y, z]);
+        }
+
+        // 翼。付け根からひじ、ひじから指3本。あいだに膜を張る
+        const root = at(`wing${n}`);
+        const bend = [k * 0.25, 0.53, -0.06];
+        const tips = [[k * 0.43, 0.5, -0.09], [k * 0.405, 0.345, -0.14], [k * 0.3, 0.27, -0.165]];
+        const rel = (bone, p) => from(bone, [p])[0];
+        s.add(tube([rel(`wing${n}`, root), rel(`wing${n}`, [k * 0.13, 0.46, -0.045]), rel(`wing${n}`, bend)], [0.034, 0.028, 0.02], { seg: 8, steps: 6 }), `wing${n}`, c);
+        s.add(cone(0.014, 0.06, 7), `tip${n}`, horn, [k * 0.004, 0.03, 0.006], { rot: [0.1, 0, -k * 0.15] });
+        for (const p of tips) s.add(tube([[0, 0, 0], rel(`tip${n}`, p).map((v, i) => v * 0.55 + (i === 1 ? 0.018 : 0)), rel(`tip${n}`, p)], [0.017, 0.012, 0.004], { seg: 7, steps: 6 }), `tip${n}`, c);
+        const skin = (bone, corners) => {
+          // corners は [要, 端, 端]。外側の縁を内へたわませて、膜らしくする
+          const [o, ...ends] = corners.map((p) => rel(bone, p));
+          // 左右の翼で、表が裏返らないようにそろえる
+          const [p, q] = ends;
+          const [a, b] = (q[0] - p[0]) * (o[1] - (p[1] + q[1]) / 2) - (q[1] - p[1]) * (o[0] - (p[0] + q[0]) / 2) > 0 ? [p, q] : [q, p];
+          s.add(cloth((u, v) => {
+            const sag = 1 - 0.2 * Math.sin(u * Math.PI) * v;
+            return [0, 1, 2].map((i) => o[i] + ((a[i] + (b[i] - a[i]) * u) - o[i]) * v * sag);
+          }, 8, 6, 0.01), bone, web, [0, 0, -0.004], { fade: { to: mix(web, 0xffd27a, 0.35), weight: (x, y, z) => Math.hypot(x - o[0], y - o[1], z - o[2]) * 3.4 - 0.2 } });
+        };
+        skin(`tip${n}`, [bend, tips[1], tips[0]]);
+        skin(`tip${n}`, [bend, tips[2], tips[1]]);
+        skin(`wing${n}`, [bend, [k * 0.085, 0.27, -0.12], tips[2]]);
+        skin(`wing${n}`, [bend, root, [k * 0.085, 0.27, -0.12]]);
+      }
+    },
+  },
 };
 
 // ---------------------------------------------------------------- 陣営の味付け
@@ -1391,13 +1533,13 @@ export const closeUpOf = (typeId, team) => withFineness(CLOSE_UP, () => assemble
  */
 export function characterOf(typeId, team) {
   const id = `${typeId}:${team}`;
-  if (!cache.has(id)) cache.set(id, withFineness(ON_BOARD, () => assemble(typeId, team)));
+  if (!cache.has(id)) cache.set(id, withFineness(ON_BOARD * (CHARACTERS[typeId].fine ?? 1), () => assemble(typeId, team)));
   return cache.get(id);
 }
 
 function assemble(typeId, team) {
   const def = CHARACTERS[typeId];
-  const rig = def.beast ? beastRig(def.rig) : humanRig(def.rig);
+  const rig = typeof def.rig === "function" ? def.rig() : def.beast ? beastRig(def.rig) : humanRig(def.rig);
   if (def.bow) {
     // 弦の真ん中と、そこにつがえる矢
     rig.string = { parent: "handL", at: [...rig.handL.at] };

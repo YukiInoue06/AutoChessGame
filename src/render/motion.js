@@ -378,6 +378,39 @@ const CLIPS = {
 };
 CLIPS.maulBig = [{ ...CLIPS.maul[0], rec: 0.6 }];
 
+// ドラゴン。首を伸ばしてかみつく・前脚で薙ぐ、を交互に出す
+CLIPS.dragon = [
+  {
+    wind: 0.42, rec: 0.55,
+    keys: [
+      [-0.35, { chest: [-0.08, 0, 0], neck: [-0.55, 0, 0], nape: [0.3, 0, 0], head: [0.3, 0, 0], jaw: [0.5, 0, 0], fwd: -0.05, wing: 0.25 }],
+      [0, { chest: [0.12, 0, 0], neck: [0.75, 0, 0], nape: [0.2, 0, 0], head: [-0.55, 0, 0.1], jaw: [0.04, 0, 0], fwd: 0.12, low: 0.015, wing: -0.2 }],
+      [0.35, { chest: [0.1, 0, 0], neck: [0.68, 0, 0], nape: [0.15, 0, 0], head: [-0.5, 0, -0.28], jaw: [0.04, 0, 0], fwd: 0.1, low: 0.01, wing: 0 }],
+    ],
+  },
+  {
+    wind: 0.42, rec: 0.55,
+    keys: [
+      [-0.35, { chest: [-0.2, 0.18, 0.06], neck: [-0.1, -0.15, 0], head: [0.15, 0, 0], jaw: [0.35, 0, 0], armR: [-1.3, 0, -0.55], wing: 0.3 }],
+      [0, { chest: [0.1, -0.2, -0.05], neck: [0.2, 0.15, 0], head: [-0.1, 0, 0], jaw: [0.5, 0, 0], armR: [-0.85, 0, 0.5], fwd: 0.07, wing: -0.15 }],
+      [0.35, { chest: [0.08, -0.25, -0.04], neck: [0.15, 0.2, 0], head: [-0.05, 0, 0], jaw: [0.3, 0, 0], armR: [-0.3, 0, 0.55], fwd: 0.05, wing: 0 }],
+    ],
+  },
+];
+// 息を吸って首を反らし、前へ伸ばして炎を吐く。吐いているあいだ、首を左右に振る
+CLIPS.breath = [
+  {
+    wind: 0.1, rec: 1.15,
+    keys: [
+      [0, { chest: [-0.14, 0, 0], neck: [-0.6, 0, 0], nape: [-0.1, 0, 0], head: [0.35, 0, 0], jaw: [0.15, 0, 0], wing: 0.5, up: 0 }],
+      [0.17, { chest: [0.05, 0, 0], neck: [0.2, -0.22, 0], nape: [0.12, -0.12, 0], head: [-0.42, 0, 0], jaw: [0.75, 0, 0], wing: -0.25, low: 0.02, fwd: 0.05 }],
+      [0.4, { neck: [0.22, 0.22, 0], nape: [0.12, 0.12, 0] }],
+      [0.62, { chest: [0.05, 0, 0], neck: [0.2, -0.14, 0], nape: [0.12, -0.06, 0], head: [-0.38, 0, 0], jaw: [0.75, 0, 0], wing: 0.1, low: 0.02, fwd: 0.05 }],
+      [0.75, { jaw: [0.2, 0, 0] }],
+    ],
+  },
+];
+
 // ---------------------------------------------------------------- 部品
 
 /** 姿勢を「骨.軸 → 値」の平らな形にする */
@@ -463,7 +496,7 @@ export class Motion {
       const from = parent ? character.rig[parent].at : [0, 0, 0];
       bone.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
       // 腕は「ひねり → 上げ下げ → 開き」の順のほうが、胴のひねりを打ち消しやすい
-      if (/^(arm|root)/.test(name)) bone.rotation.order = "YXZ";
+      if (/^(arm|root|neck)/.test(name)) bone.rotation.order = "YXZ";
       (parent ? this.bones[parent] : this.model).add(bone);
       this.bones[name] = bone;
     }
@@ -489,6 +522,9 @@ export class Motion {
     this.cur = {};
     this.act = null;
     this.turn = 0;
+    /** 首だけで狙う角度。体ごとは回らない大きなコマが使う */
+    this.aim = 0;
+    this.aimNow = 0;
     this.pain = 0;
     this.stunned = 0;
     this.blinkIn = 1 + Math.random() * 4;
@@ -580,7 +616,7 @@ export class Motion {
   update(dt, elapsed, { walk = null, fall = 0 } = {}) {
     const { stance } = this.moves;
     const time = elapsed + this.seed;
-    const beast = this.def.beast;
+    const { beast, giant } = this.def;
     const pose = { ...stance };
     const add = (ch, v) => (pose[ch] = (pose[ch] ?? 0) + v);
     this.stunned = Math.max(0, this.stunned - dt);
@@ -593,8 +629,20 @@ export class Motion {
     add("head.x", (beast ? 0 : -0.08) - breath * 0.02);
     add("head.z", Math.sin(time * 0.9) * 0.035);
     add("cape.x", 0.1 + Math.sin(time * 1.9) * 0.06);
-    add("tail.y", Math.sin(time * (beast ? 5 : 2.2)) * (beast ? 0.35 : 0.3));
-    add("wing", Math.sin(time * 3.2) * 0.14);
+    if (giant) {
+      // 重い体は、首・尾・翼がゆったりと遅れて揺れる
+      add("neck.x", Math.sin(time * 1.3) * 0.05);
+      add("head.x", -0.2); // 見下ろすカメラに、顔が見えるように
+      add("neck.y", Math.sin(time * 0.7) * 0.09);
+      add("nape.x", Math.sin(time * 1.3 - 0.7) * 0.05);
+      add("tail.y", Math.sin(time * 1.1) * 0.12);
+      add("tailTip.y", Math.sin(time * 1.1 - 0.9) * 0.22);
+      add("wing", Math.sin(time * 1.5) * 0.07);
+      add("tip", Math.sin(time * 1.5 - 0.8) * 0.1);
+    } else {
+      add("tail.y", Math.sin(time * (beast ? 5 : 2.2)) * (beast ? 0.35 : 0.3));
+      add("wing", Math.sin(time * 3.2) * 0.14);
+    }
     if (!beast) {
       add("armR.x", breath * 0.03);
       add("armL.x", -breath * 0.03);
@@ -651,10 +699,15 @@ export class Motion {
 
     // --- 勝どき
     if (this.cheering && !a) {
-      const hop = Math.abs(Math.sin(time * 6.5));
+      const hop = giant ? 0 : Math.abs(Math.sin(time * 6.5));
       pose.up = (pose.up ?? 0) + hop * 0.2;
       add("head.x", -0.2);
-      if (beast) add("hips.x", -0.2 * hop);
+      if (giant) {
+        // 首をもたげ、翼を広げて吠える
+        const roar = Math.sin(time * 2.4);
+        Object.assign(pose, { "neck.x": -0.35, "nape.x": -0.1, "head.x": -0.05 + roar * 0.08, "jaw.x": 0.6 + roar * 0.12 });
+        add("wing", 0.35 + roar * 0.2);
+      } else if (beast) add("hips.x", -0.2 * hop);
       else {
         Object.assign(pose, { "armR.x": -2.6, "armR.z": -0.45, "foreR.x": -0.2, wpR: -1.6 });
         Object.assign(pose, { "armL.x": -2.5, "armL.z": 0.5, "foreL.x": -0.2 });
@@ -664,7 +717,7 @@ export class Motion {
 
     // --- 被弾・スタン・退場
     if (this.pain > 0) {
-      const p = this.pain * (a ? 0.35 : 1);
+      const p = this.pain * (a ? 0.35 : 1) * (giant ? 0.25 : 1);
       add(beast ? "hips.x" : "chest.x", -0.32 * p);
       add("head.x", -0.3 * p);
       add("fwd", -0.07 * p);
@@ -677,14 +730,17 @@ export class Motion {
     }
     if (fall > 0) {
       const k = Math.min(1, fall * 1.6);
-      if (beast) add("root.z", 1.45 * k * k);
+      if (giant) {
+        // 横倒しにはせず、その場に崩れ落ちる
+        for (const [ch, v] of Object.entries({ "neck.x": 0.95, "nape.x": 0.25, "head.x": -0.35, wing: -0.75, tip: -0.7, low: 0.09, "root.z": 0.12, "legR.z": -0.5, "armL.z": 0.5, "armR.z": -0.5 })) add(ch, v * k * k);
+      } else if (beast) add("root.z", 1.45 * k * k);
       else {
         add("root.x", -1.45 * k * k);
         add("armR.z", -0.9 * k);
         add("armL.z", 0.9 * k);
       }
       add("legL.x", -0.4 * k);
-      add("up", Math.sin(Math.min(1, fall * 1.6) * Math.PI) * 0.16 + (beast ? 0.1 : 0.07) * k);
+      if (!giant) add("up", Math.sin(Math.min(1, fall * 1.6) * Math.PI) * 0.16 + (beast ? 0.1 : 0.07) * k);
     }
 
     // 目標の姿勢へ寄せる。攻撃中は遅れないように強く寄せる
@@ -692,6 +748,7 @@ export class Motion {
     const cur = this.cur;
     for (const ch in cur) if (!(ch in pose)) pose[ch] = 0;
     for (const ch in pose) cur[ch] = (cur[ch] ?? pose[ch]) + (pose[ch] - (cur[ch] ?? pose[ch])) * rate;
+    this.aimNow += (this.aim - this.aimNow) * (1 - Math.exp(-dt * 9));
     this._apply(cur, elapsed);
     this._express(dt, fall);
   }
@@ -710,6 +767,11 @@ export class Motion {
     }
     bones.wingL.rotation.z += c.wing ?? 0;
     bones.wingR.rotation.z -= c.wing ?? 0;
+    if (this.def.giant) {
+      bones.neck.rotation.y += this.aimNow;
+      bones.tipL.rotation.z += c.tip ?? 0;
+      bones.tipR.rotation.z -= c.tip ?? 0;
+    }
     if (bones.string) {
       bones.string.position.y = c.draw ?? 0;
       bones.arrow.scale.setScalar(Math.max(0.001, c.arrow ?? 0));

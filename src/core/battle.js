@@ -5,7 +5,7 @@
  * 起きた出来事は `onEvent` で外へ流し、見た目（3D/UI）はそれを受けて演出する。
  */
 
-import { buildStats, DamageType } from "./units.js";
+import { buildStats, DamageType, MOVE_DIRS } from "./units.js";
 import { cellsOf, chebyshev, covers, dirTo, key, stepToward } from "./board.js";
 import { applyTraits } from "./traits.js";
 
@@ -20,6 +20,8 @@ const CAST_LOCK = 0.35;
  * これがないと「味方にマナを与える」スキルが自分に還り、無限に連射できてしまう。
  */
 const MANA_LOCK = 1.2;
+/** ドラゴンが炎を吐いてから、すぐ前のマスに届くまで（演出用） */
+const BREATH_DELAY = 0.3;
 /**
  * サドンデス開始時刻と、その後の毎秒割合ダメージ（最大HP比）。
  * ★3どうしの終盤戦でも時間切れ判定に流れ込まないよう、強めに効かせる。
@@ -499,6 +501,33 @@ const SKILLS = {
       if (!o.alive || o.team === u.team || chebyshev(o.tile, u.tile) > 2) continue;
       engine._applyDamage(o, dmg, DamageType.PHYSICAL, u, { delay: 0.14 });
       engine._stun(o, 0.8);
+    }
+  },
+
+  /** 紅蓮のブレス: 体の前後左右のうち、いちばん多く巻き込める向きへ炎を吐く */
+  bossDragon(engine, u, target) {
+    const { c, r, size } = u.tile;
+    const reach = 3;
+    const foes = engine.units.filter((o) => o.alive && o.team !== u.team);
+    const toward = dirTo(u.tile, target.tile);
+    let best = null;
+    for (const [dc, dr] of MOVE_DIRS.ORTHOGONALS) {
+      // 体の幅のまま、向いた先へ reach マス。奥のマスほど遅れて燃える
+      const hit = [];
+      for (const o of foes) {
+        const deep = Array.from({ length: reach }, (_, i) => i + 1).find((d) =>
+          cellsOf(o.tile).some((t) => covers({ c: c + dc * d, r: r + dr * d, size }, t.c, t.r) && !covers(u.tile, t.c, t.r)),
+        );
+        if (deep) hit.push([o, deep]);
+      }
+      // 同じ数なら、いま狙っている相手のいる向き
+      const score = hit.length * 2 + (dc === toward.dc && dr === toward.dr ? 1 : 0);
+      if (!best || score > best.score) best = { score, hit, dir: { dc, dr } };
+    }
+    const dmg = engine.effectiveAtk(u) * 1.7;
+    engine.onEvent("breath", { unit: u, dir: best.dir, reach, delay: BREATH_DELAY });
+    for (const [o, deep] of best.hit) {
+      engine._applyDamage(o, dmg, DamageType.MAGIC, u, { delay: BREATH_DELAY + (deep - 1) * 0.09 });
     }
   },
 
