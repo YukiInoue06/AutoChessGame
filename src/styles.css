@@ -2384,27 +2384,35 @@ kbd {
 /* ---------- モバイル ---------- */
 @media (max-width: 860px) {
   .log { display: none; }
-  /* 縦画面ではアクションバーが2段になるので、レールは必ずその上で止める */
-  .leftrail {
-    left: 12px;
-    right: 12px;
-    width: auto;
-    top: auto;
-    bottom: 168px;
-    height: auto;
-    max-height: 38vh;
-    justify-content: flex-end;
+  .actionbar {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
   }
+  /* 一行に収めようとして幅を押し広げないよう、折り返させる */
+  .actionbar__hint { text-align: center; max-width: 100%; font-size: 12px; }
+  .toast { bottom: 150px; white-space: normal; max-width: 80vw; text-align: center; }
+  .actionbar .btn--primary { width: 100%; }
+  .topbar { gap: 8px; }
+  .topbar__slot { gap: 4px; padding: 8px 9px; }
+  .stat { min-width: 42px; }
+  .openingtag .emblem + .emblem { margin-left: -6px; }
+  .stat__value--life .glyph + .glyph { margin-left: -5px; }
+}
+/* 作戦名まで出すと右のボタンが画面の外へ出るので、絵柄だけにする（タップで詳細） */
+@media (max-width: 1000px) {
+  .openingtag__name { display: none; }
+}
+
+@media (max-width: 860px), (max-aspect-ratio: 31/20) {
   /*
    * 特性は一覧のままだと場所を食うので、アイコンと数字だけの小さなチップにする。
    * 名前と効果はチップを押すと出る。横スクロールはさせず、入りきらなければ折り返す。
    */
   .traits {
-    position: fixed;
-    left: 12px;
-    top: 156px;
     width: fit-content;
-    max-width: calc(100% - 24px);
+    max-width: 100%;
     max-height: none;
   }
   .traits__title { display: none; }
@@ -2433,57 +2441,18 @@ kbd {
   .traits .trait__count { font-size: 12px; letter-spacing: -0.02em; }
   /* 数字だけで発動中と分かるように。特性の色には背景に沈む暗いものもある */
   .traits .trait[data-active="true"] .trait__count { color: var(--text); text-shadow: none; }
-  .inspector { padding: 12px; }
-  .inspector { overflow-y: auto; }
-  .inspector__stats { grid-template-columns: auto 1fr auto 1fr; }
-  .actionbar {
-    width: 100%;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-  }
-  /* 一行に収めようとして幅を押し広げないよう、折り返させる */
-  .actionbar__hint { text-align: center; max-width: 100%; font-size: 12px; }
-  .toast { bottom: 150px; white-space: normal; max-width: 80vw; text-align: center; }
-  .actionbar .btn--primary { width: 100%; }
-  .stat { min-width: 50px; }
 }
-
-@media (max-width: 640px) {
-  /*
-   * 縦画面ではインスペクタが盤の手前半分と控え列を丸ごと覆っていて、
-   * コマを選んだ瞬間に「置きたいマス」が隠れてしまっていた。
-   * 盤の上（トップバーのすぐ下）へ移して、置き場所を塞がないようにする。
-   * 特性のチップも同じ列に積むので、開いて2段になっても詳細と重ならない。
-   */
-  .traits { position: static; max-width: 100%; }
-  .leftrail {
-    top: 122px;
-    bottom: auto;
-    max-height: none;
-    justify-content: flex-start;
-  }
-  /*
-   * 既定は1〜2行のコンパクト表示。パネルを叩くと詳細まで開く。
-   * 置きたいマスを塞がないことを優先し、読みたいときだけ広げる。
-   */
-  .inspector { padding: 8px 11px; cursor: pointer; }
-  .inspector__head { gap: 9px; }
-  .inspector__face .unitface { width: 38px; }
-  .inspector__name { font-size: 13px; }
-  .inspector__stars { font-size: 10px; }
-  .inspector__traits { margin-top: 5px; gap: 4px; }
-  .inspector__stats {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: 6px;
-    gap: 1px 6px;
-    font-size: 10.5px;
-  }
-  .inspector__stats div { display: flex; gap: 5px; margin-right: 7px; }
-  .inspector__stats dd { text-align: left; }
-  .inspector__skill { margin-top: 6px; padding-top: 6px; }
-  .inspector__skillName { font-size: 11.5px; }
+/* 横向きのタブレットほどの縦横比。盤が左まで来るので、細くして上に寄せる。盤は奥ほど狭く、そこなら重ならない */
+@media (min-width: 861px) and (max-aspect-ratio: 31/20) {
+  .leftrail { left: 12px; top: 84px; width: 230px; justify-content: flex-start; }
+}
+/*
+ * 置き場所が狭い幅では、詳細はスキルの説明を省いて短く出す。叩くと全部開く。
+ * 置きたいマスを塞がないことを優先し、読みたいときだけ広げる。
+ */
+@media (max-width: 640px), (min-width: 861px) and (max-width: 1120px) and (min-aspect-ratio: 1/1) and (max-aspect-ratio: 31/20) {
+  .leftrail { width: 200px; }
+  .inspector { cursor: pointer; }
   .inspector__skillText,
   .inspector__move { display: none; }
   .inspector[data-expanded="true"] .inspector__skillText { display: block; font-size: 11px; }
@@ -2498,13 +2467,52 @@ kbd {
     text-align: right;
   }
   .inspector[data-expanded="true"]::after { content: "タップで閉じる"; }
-
-  #hud { padding: 8px; }
-  .topbar { flex-wrap: wrap; gap: 8px; }
-  .topbar__slot { padding: 6px 10px; flex: 1 1 auto; justify-content: center; }
-  .topbar__slot--right { flex: 0 0 auto; }
-  /* 作戦名まで出すと行があふれるので、スマホでは絵柄だけにする（タップで詳細） */
-  .openingtag__name { display: none; }
+}
+/*
+ * 縦画面と、縦長のタブレット。
+ * 選んだコマの詳細は、盤の上（トップバーのすぐ下）に出す。左や下に出すと、
+ * コマを選んだ瞬間に「置きたいマス」と控え列が隠れてしまう。
+ * 特性のチップも同じ列に積むので、開いても詳細と重ならない。
+ */
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
+  .leftrail {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: 84px;
+    bottom: auto;
+    justify-content: flex-start;
+  }
+}
+/* その幅があるときは、詳細を横に広げて低くする。盤まで届かず、全部の情報が一度に見える */
+@media (min-width: 641px) and (max-width: 860px), (min-width: 641px) and (max-aspect-ratio: 1/1) {
+  .inspector {
+    display: grid;
+    grid-template:
+      "head stats" auto
+      "traits skill" auto
+      "traits move" 1fr / minmax(150px, auto) 1fr;
+    gap: 4px 20px;
+    padding: 10px 14px;
+  }
+  .inspector__head { grid-area: head; }
+  .inspector__traits { grid-area: traits; align-content: flex-start; margin: 4px 0 0; }
+  .inspector__stats {
+    grid-area: stats;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 3px 18px;
+    margin: 0;
+  }
+  .inspector__stats div { display: flex; gap: 6px; }
+  .inspector__skill { grid-area: skill; margin: 0; padding: 6px 0 0; }
+  .inspector__skillName { display: inline; margin-right: 8px; }
+  .inspector__skillText { display: inline; }
+  .inspector__move { grid-area: move; margin: 0; }
+}
+/* 上の欄を、2つ並べても1行に収まる大きさに詰める */
+@media (max-width: 760px) {
   .openingtag { margin-left: 0; padding: 3px 0 3px 4px; }
   .openingtag .emblem { width: 20px; height: 20px; }
   /* 2つ目からは重ねて、4つそろっても1行に収める */
@@ -2524,6 +2532,31 @@ kbd {
   .stat__level { gap: 2px; }
   .stat__level .levelbadge { width: 22px; height: 22px; margin-bottom: -5px; font-size: 13px; }
   .stat__level .gauge { --tall: 9px; width: 26px; }
+}
+@media (max-width: 640px) {
+  .leftrail { top: 122px; }
+  .inspector { padding: 8px 11px; }
+  .inspector__head { gap: 9px; }
+  .inspector__face .unitface { width: 38px; }
+  .inspector__name { font-size: 13px; }
+  .inspector__stars { font-size: 10px; }
+  .inspector__traits { margin-top: 5px; gap: 4px; }
+  .inspector__stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    gap: 1px 6px;
+    font-size: 10.5px;
+  }
+  .inspector__stats div { display: flex; gap: 5px; margin-right: 7px; }
+  .inspector__stats dd { text-align: left; }
+  .inspector__skill { margin-top: 6px; padding-top: 6px; }
+  .inspector__skillName { font-size: 11.5px; }
+
+  #hud { padding: 8px; }
+  .topbar { flex-wrap: wrap; gap: 8px; }
+  .topbar__slot { padding: 6px 10px; flex: 1 1 auto; justify-content: center; }
+  .topbar__slot--right { flex: 0 0 auto; gap: 8px; }
   .btn--ghost { --cap: 11px; padding: 5px 9px; font-size: 12px; }
   .overlay__actions { justify-content: stretch; }
   .overlay__actions .btn { flex: 1 1 auto; }
@@ -2602,7 +2635,7 @@ kbd {
 .coach[data-on="false"] { display: none; }
 /* カードの中の特性やピンに当たると、雇うつもりが別の説明になる。案内中はどこを押してもカードに届くようにする */
 :root[data-coach] #shopSlots :is(.traitchip, .card__keep) { pointer-events: none; }
-/* コマの詳細は、幅によっては「置きたいマス」に重なる。場所を案内しているあいだは出さない */
+/* コマの詳細は、案内の吹き出しと同じあたりに出る。操作を案内しているあいだは出さない */
 :root[data-coach="guiding"] .inspector { display: none; }
 /* 幕は2枚。暗くする幕は見てほしいところも空け、指を止める幕は押すところだけを空ける */
 .coach__veil,
