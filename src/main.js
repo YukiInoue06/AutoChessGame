@@ -436,7 +436,9 @@ function headPos(unit, extra = 0.25) {
 
 /** 戦闘の音を、盤の上の位置に合わせて鳴らす。delay は戦闘の時間での秒数（早送りに合わせて縮む） */
 function hear(unit, part, delay = 0, where = unit.tile) {
-  effects.after(delay, () => sound.strike(unit.typeId, part, worldOf(where).x / 4));
+  // 味方が倒れたときは低く鳴らして、画面を見ていなくても分かるようにする
+  const low = unit.team === "player" && (part === "fall" || part === "drop");
+  effects.after(delay, () => sound.strike(unit.typeId, part, { pan: worldOf(where).x / 4, low }));
 }
 
 function handleEvent(type, p) {
