@@ -541,7 +541,7 @@ html, body {
   border-radius: 14px;
   border-image: var(--frame-choice) 25% / 15px / 2px;
 }
-/* 紋章の右に、レベルと経験値・バーの2段。全体を押すと出現率が開く */
+/* 紋章の右に、レベルと経験値・バーの2段 */
 .shop__level {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -550,38 +550,46 @@ html, body {
 }
 .shop__levelHead {
   display: grid;
-  grid-template: "badge label exp caret" auto "badge gauge gauge gauge" auto / auto auto 1fr auto;
+  grid-template: "badge label exp" auto "badge gauge gauge" auto / auto auto 1fr;
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
-  padding: 0;
   font-size: 12.5px;
-  font-family: inherit;
   color: #ecd096;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  text-align: left;
 }
-.shop__levelHead:hover { color: #fff; }
 .shop__levelHead .levelbadge { grid-area: badge; width: 40px; height: 40px; font-size: 21px; }
 .shop__levelHead .gauge { grid-area: gauge; --tall: 13px; }
 .shop__levelLabel { grid-area: label; }
 .shop__exp { grid-area: exp; justify-self: end; color: var(--text); font-variant-numeric: tabular-nums; }
-.shop__caret { grid-area: caret; }
-.shop__odds[hidden] { display: none; }
+/* 品揃えのすぐ上に、レアリティごとの出やすさを1行で並べる。仕切りは上の帯と同じ */
 .shop__odds {
-  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 480px;
+  margin-top: 14px;
+}
+.overlay .shop__odds + h3 { margin-top: 12px; }
+.odds {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px 10px;
-  margin-top: 8px;
-  font-size: 10.5px;
-  color: var(--muted);
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #fffbe8;
+  text-shadow: var(--ink-edge);
   font-variant-numeric: tabular-nums;
 }
-.odds b { color: var(--gold); margin-right: 2px; }
-.odds--zero { opacity: 0.35; }
+.odds + .odds {
+  border: 0 solid transparent;
+  border-left-width: 1px;
+  border-image: linear-gradient(transparent, #c0924c 30% 70%, transparent) 1;
+}
+.odds .glyph { flex: none; width: 18px; height: 18px; margin: 0; }
+/* このレベルでは出ないもの */
+.odds--zero { color: var(--muted); }
+.odds--zero .glyph { opacity: 0.4; }
 .shop__buttons { display: flex; gap: 8px; }
 /* 2行ぶんの文字が、枠の内側の細い線にかからないように詰める */
 .shop__buttons .btn { padding-block: 10px 13px; line-height: 1.25; }
@@ -706,8 +714,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   .opening__name { font-size: 13px; }
 }
 /* 開くと上を向く山形 */
-.opening__caret,
-.shop__caret {
+.opening__caret {
   flex: none;
   width: 7px;
   height: 7px;
@@ -717,8 +724,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
   transform: rotate(45deg);
   transition: transform 0.16s ease, margin 0.16s ease;
 }
-.opening[data-open="true"] .opening__caret,
-.shop__levelHead[aria-expanded="true"] .shop__caret { transform: rotate(-135deg); margin-top: 4px; }
+.opening[data-open="true"] .opening__caret { transform: rotate(-135deg); margin-top: 4px; }
 .opening__body { display: none; padding: 0 14px 11px 61px; }
 .opening[data-open="true"] .opening__body { display: block; }
 .overlay .opening__desc { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: #e4dcd0; }
@@ -750,6 +756,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 }
 
 /* 紋章とメダル（emblems.js） */
+.nowrap { white-space: nowrap; }
 .glyph { display: inline-block; width: 1.5em; height: 1.5em; margin: -0.3em 0; vertical-align: middle; }
 #btnSound .glyph { width: 20px; height: 20px; margin: -4px; }
 .overlay li .emblem { display: inline-block; width: 20px; height: 20px; margin: -5px 1px; vertical-align: middle; }
@@ -1220,6 +1227,7 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 .unitsheet[data-rarity="epic"] { --frame-sheet: var(--frame-sheet-epic); }
 .unitsheet[data-rarity="legendary"] { --frame-sheet: var(--frame-sheet-legendary); }
 .unitsheet__rarity { font-weight: 800; color: var(--rarity, var(--muted)); }
+.unitsheet__rarity .glyph { margin-right: 3px; }
 .unitsheet__traits { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 11px; }
 
 .unitsheet__stats {
@@ -2492,9 +2500,12 @@ kbd {
   /* 相手の「×2」は、中央の顔アイコンに重ならないよう隅へ寄せる */
   .card__count { top: 3px; right: 3px; padding: 0 5px; font-size: 10px; }
 
-  /* レベルと抽選確率は縦に積む（横並びだと文字が折り返して読めない） */
+  /* レベルとボタンは縦に積む（横並びだと文字が折り返して読めない） */
   .shop__bar { grid-template-columns: 1fr; gap: 12px; }
-  .shop__odds { gap: 4px 8px; font-size: 10px; }
+  .shop__odds { margin-top: 10px; }
+  .overlay .shop__odds + h3 { margin-top: 10px; }
+  .odds { gap: 3px; font-size: 14px; }
+  .odds .glyph { width: 16px; height: 16px; }
   .shop__buttons .btn { flex: 1 1 0; }
   .overlay h3 { margin: 18px 0 8px; font-size: 12px; }
 }
@@ -2514,6 +2525,7 @@ kbd {
 .overlay h3,
 .btn,
 .stat__value,
+.odds,
 .levelbadge,
 .opening__name,
 .card__name,
