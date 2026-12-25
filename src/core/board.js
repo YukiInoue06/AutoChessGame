@@ -124,57 +124,55 @@ function isStraightPathClear(from, to, isBlocked) {
 }
 
 /**
- * 目標マスの「射程内」に入れる最短経路を幅優先探索し、最初の1手を返す。
- * 到達不能なら、目標に最も近づける1手を返す（それも無ければ null）。
+ * いちばん少ない手数で、どれかの敵を「射程内」に入れる道を探し、最初の1手を返す。
+ * どの敵にも届かないなら、いちばん近づける1手を返す（それも無ければ step は null）。
+ *
+ * 手数の合計が1手ごとに必ず減るので、盤面が変わらないかぎり、同じところを往復することはない。
  *
  * @param {{c:number,r:number,size?:number}} start 大きなコマは、体ごと入れる場所だけを通る
- * @param {{c:number,r:number,size?:number}} goal 敵ユニットのいる範囲
+ * @param {{c:number,r:number,size?:number}[]} goals 敵ユニットのいる範囲
  * @param {number} range 攻撃射程（Chebyshev）
- * @param {object} move ユニット定義の move
+ * @param {{move:object, cost:number}[]} moves 使える動き方と、それを何手と数えるか
  * @param {(c:number,r:number)=>boolean} occupied 盤面の占有判定（start は false 扱いで渡すこと）
  * @param {number} forward
- * @returns {{c:number,r:number}|null}
+ * @returns {{step: {c:number,r:number}|null, arrives: boolean}} arrives … その道で射程内に入れるか
  */
-export function stepToward(start, goal, range, move, occupied, forward = 1) {
+export function stepToward(start, goals, range, moves, occupied, forward = 1) {
   const size = start.size ?? 1;
-  const taken = (c, r) => covers(goal, c, r) || occupied(c, r);
   const isBlocked =
     size === 1
-      ? taken
-      : (c, r) => cellsOf({ c, r, size }).some((t) => !inBounds(t.c, t.r) || taken(t.c, t.r));
-
-  const startK = key(start.c, start.r);
-  const prevMove = new Map(); // 到達マス -> 最初の1手
-  const queue = [start];
-  const seen = new Set([startK]);
+      ? occupied
+      : (c, r) => cellsOf({ c, r, size }).some((t) => !inBounds(t.c, t.r) || occupied(t.c, t.r));
+  const distance = ({ c, r }) => Math.min(...goals.map((goal) => chebyshev({ c, r, size }, goal)));
 
   let best = null;
-  let bestDist = chebyshev(start, goal);
+  let bestDist = distance(start);
+  const done = new Set();
+  /** 手数 -> その手数で着けるマスと、そこへ向かう最初の1手 */
+  const reached = [[{ at: start, step: null }]];
 
-  while (queue.length) {
-    const cur = queue.shift();
-    const curK = key(cur.c, cur.r);
-    const firstMove = curK === startK ? null : prevMove.get(curK);
+  for (let cost = 0; cost < reached.length; cost++) {
+    for (const { at, step } of reached[cost] ?? []) {
+      const k = key(at.c, at.r);
+      if (done.has(k)) continue;
+      done.add(k);
 
-    for (const next of movesFrom(cur, move, isBlocked, forward)) {
-      const k = key(next.c, next.r);
-      if (seen.has(k)) continue;
-      seen.add(k);
-
-      const step = firstMove ?? next; // 経路の最初の1手を引き継ぐ
-      prevMove.set(k, step);
-
-      const d = chebyshev(size === 1 ? next : { ...next, size }, goal);
-      if (d <= range) return step; // 射程内に入れた
-
-      if (d < bestDist) {
-        bestDist = d;
-        best = step;
+      if (step) {
+        const d = distance(at);
+        if (d <= range) return { step, arrives: true };
+        if (d < bestDist) {
+          bestDist = d;
+          best = step;
+        }
       }
-      queue.push(next);
+      for (const way of moves) {
+        for (const next of movesFrom(at, way.move, isBlocked, forward)) {
+          if (!done.has(key(next.c, next.r))) (reached[cost + way.cost] ??= []).push({ at: next, step: step ?? next });
+        }
+      }
     }
   }
-  return best;
+  return { step: best, arrives: false };
 }
 
 /** 盤面のマス一覧 */
