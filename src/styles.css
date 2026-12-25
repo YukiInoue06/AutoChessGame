@@ -2317,18 +2317,61 @@ button.opening__head { cursor: pointer; -webkit-tap-highlight-color: transparent
 }
 .overlay__note { margin-right: auto; font-size: 12.5px; color: var(--muted); }
 
-.helplist { padding-left: 1.1em; margin: 0; }
-.helplist li { margin: 7px 0; line-height: 1.7; font-size: 13.5px; color: #c3cee4; }
-.helplist b { color: var(--text); }
+/* 遊びかた。特性の一覧と同じ金枠の中に、金の線で仕切って並べる */
+.helplist {
+  margin: 0;
+  padding: 3px 8px;
+  list-style: none;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  border-image: var(--frame-choice) 25% / 15px / 2px;
+}
+.helplist li { padding: 4px 6px; font-size: 12.5px; line-height: 1.52; text-wrap: pretty; color: #d3daea; }
+.helplist li + li {
+  border: 0 solid transparent;
+  border-top-width: 1px;
+  border-image: var(--rule) 1;
+}
+.helplist b,
+.helplead b { color: #ecd096; }
+/* 決まりは、紋章・名前・説明の行にする */
+.helplist--rules { padding: 6px; background: none; }
+.helplist--rules li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  align-items: center;
+  column-gap: 9px;
+  padding: 4px 7px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hue) 26%, transparent), transparent 75%);
+}
+.overlay .helplist--rules .emblem { grid-row: span 2; width: 30px; height: 30px; margin: 0; }
+.helplist--rules b { font-family: var(--font-display); font-size: 14px; font-weight: 800; color: #fffbe8; }
+/* 広い画面では2つずつ3段 */
+@media (min-width: 861px) {
+  .helplist--rules { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .helplist--rules li + li { border: 0; }
+  .helplist--rules li:nth-child(n + 3) {
+    border: 0 solid transparent;
+    border-top-width: 1px;
+    border-image: var(--rule) 1;
+  }
+}
 
 kbd {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  padding: 1px 6px;
+  display: inline-block;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  border-image: var(--frame-choice) 25% / 8px / 1px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #ecd096;
+  font-family: inherit;
   font-size: 11px;
-  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  line-height: 18px;
 }
 
 /* ---------- モバイル ---------- */
