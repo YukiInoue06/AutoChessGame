@@ -1,17 +1,15 @@
 /**
- * 曲作りの係（Worker）。
- * 曲を1本の波形にするには数秒かかるので、画面を止めないように裏で行う。
- * 曲の名前を受け取り、できあがった波形を返す。
+ * 音作りの係（Worker）。
+ * 曲と攻撃の音を波形にするには数秒かかるので、画面を止めないように裏で行う。
+ * 名前（works.js）を受け取り、できあがったものを返す。
  */
 
-import { SONGS } from "./score.js";
+import { WORKS, wavesOf } from "./works.js";
 
 self.onmessage = ({ data: name }) => {
-  const making = SONGS[name]();
+  const making = WORKS[name]();
   let result;
   do result = making.next();
   while (!result.done);
-  const song = result.value;
-  const waves = [song.intro, song.body].filter(Boolean).flatMap((w) => [w.l.buffer, w.r.buffer]);
-  self.postMessage({ name, song }, waves);
+  self.postMessage({ name, made: result.value }, wavesOf(result.value));
 };

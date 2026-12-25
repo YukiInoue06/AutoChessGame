@@ -17,11 +17,11 @@ export function pitch(name) {
 
 /** いつ作っても同じ曲になるように、乱数は自前の列を使う */
 let seed = 20261;
-const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+export const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const spread = () => rand() * 2 - 1;
 
 const samples = (sec) => Math.ceil(sec * RATE);
-const buffer = (sec) => new Float32Array(samples(sec));
+export const buffer = (sec) => new Float32Array(samples(sec));
 
 // ---------------------------------------------------------------- 波形と加工
 
@@ -52,7 +52,7 @@ function addSaw(out, freq, { gain = 1, cents = 0, vibrato = 0, scoop = 0 } = {})
   }
 }
 
-function addSine(out, freqAt, ampAt) {
+export function addSine(out, freqAt, ampAt) {
   let p = 0;
   let step = 0;
   let amp = ampAt(0);
@@ -69,7 +69,7 @@ function addSine(out, freqAt, ampAt) {
   }
 }
 
-function addNoise(out, ampAt) {
+export function addNoise(out, ampAt) {
   let amp = 0;
   for (let i = 0; i < out.length; i++) {
     if (i % 16 === 0) amp = ampAt(i / RATE);
@@ -82,7 +82,7 @@ function addNoise(out, ampAt) {
  * @param {"low"|"band"|"high"} kind
  * @param {(t:number)=>number} cutoffAt
  */
-function filter(buf, kind, cutoffAt, q = 0.7) {
+export function filter(buf, kind, cutoffAt, q = 0.7) {
   let a = 0;
   let b = 0;
   let g = 0;
@@ -122,14 +122,14 @@ const envelope = (dur, attack, release, sag = 0.25) => (t) => {
 };
 const decay = (sec) => (t) => Math.exp(-t / sec);
 
-function drive(buf, amount) {
+export function drive(buf, amount) {
   const norm = 1 / Math.tanh(amount);
   for (let i = 0; i < buf.length; i++) buf[i] = Math.tanh(buf[i] * amount) * norm;
   return buf;
 }
 
 /** 余韻を途中で切ると「プツッ」と鳴るので、最後の一瞬で必ず 0 まで下げる */
-function close(buf) {
+export function close(buf) {
   const n = Math.min(buf.length, 600);
   for (let i = 0; i < n; i++) buf[buf.length - 1 - i] *= i / n;
   return buf;
