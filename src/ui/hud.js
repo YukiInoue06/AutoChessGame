@@ -12,6 +12,7 @@ import {
   buildStats,
   cssColorOf,
   RARITY,
+  RARITY_MAX,
   rarityInfo,
   rarityOf,
 } from "../core/units.js";
@@ -985,20 +986,13 @@ export class Hud {
   showHelp({ onClose = null } = {}) {
     const p = this._openOverlay(`
       <h2>遊びかた</h2>
-      <p>
+      <p class="helplead">
         ショップでユニットを雇い、盤に並べて、あとは見守るだけ。
         コマは<b>それぞれの動き方</b>で敵に迫り、マナが満ちるとスキルを放ちます。
         力尽きるまでのラウンド数と編成の厚さが<b>ポイント</b>になります。
       </p>
       <h3>ルール</h3>
-      <ol class="helplist">
-        <li><b>ショップ</b> — 5枠の品揃えから雇う。リロールで引き直せる</li>
-        <li><b>レベル</b> — 盤に出せる人数＝レベル。上位レアリティも出やすくなる</li>
-        <li><b>合成</b> — 同じユニットが3体そろうと自動で★アップ</li>
-        <li><b>特性</b> — 盤の顔ぶれでバフが発動。特性名を押すと効果が出る</li>
-        <li><b>作戦</b> — 最初と R6/R12/R18 で1つ選ぶ。効果は最後まで続き、積み重なる</li>
-        <li><b>バトル</b> — 自動で戦闘。負けるとライフが1減り、0でゲームオーバー</li>
-      </ol>
+      <ul class="helplist helplist--rules">${HELP_RULES.map(helpRule).join("")}</ul>
       <h3>操作</h3>
       <ul class="helplist">
         <li><b>タップして、置きたいマスをタップ</b> — 準備フェーズ中の配置。ドラッグでも同じことができます</li>
@@ -1018,7 +1012,7 @@ export class Hud {
         <li>品揃えの上の割合は、いまのレベルでの出やすさです。${RARITY.slice(1).map((r) => `<span class="nowrap">${gem(r)} ${r.name}</span>`).join(" ")}</li>
         <li><b>予約</b> — 枠の左上の ${pin(false)} を押すと、その枠だけリロールとラウンド跨ぎで残せます（1枠のみ）</li>
         <li><b>盤に出せる人数＝レベル</b>。${XP_BUY_COST}Gで${XP_BUY_AMOUNT}exp買えるほか、ラウンドごとに自動で入ります</li>
-        <li>レベルが上がると<b>高コストのユニットが出やすく</b>なります（5コストはレベル7から）</li>
+        <li>レベルが上がると<b>上位レアリティが出やすく</b>なります（${RARITY[RARITY_MAX].name}はレベル${LEGEND_LEVEL}から）</li>
         <li>同じユニットが<b>3体そろうと自動で★アップ</b>。★2が3体そろえば★3になります</li>
         <li>控えに置いたユニットは戦闘に出ませんが、合成の数には入ります</li>
         <li>収入はラウンドごとに基本10G＋勝利4G＋連勝ボーナス（最大5G）</li>
@@ -1518,6 +1512,22 @@ const openingTitle = (o) => `
     <span class="opening__name">${o.name}</span>
     <span class="opening__en">${o.en}</span>
   </span>`;
+
+/** 遊びかたの最初に出す6つの決まり */
+const HELP_RULES = [
+  { icon: "stall", color: "#f0913a", name: "ショップ", text: "5枠の品揃えから雇う。リロールで引き直せる" },
+  { icon: "levelUp", color: "#4a8cf0", name: "レベル", text: "盤に出せる人数＝レベル。上位レアリティも出やすくなる" },
+  { icon: "pawns", color: "#3fae72", name: "合成", text: "同じユニットが3体そろうと自動で★アップ" },
+  { icon: "chain", color: "#8a5cf0", name: "特性", text: "盤の顔ぶれでバフが発動。特性名を押すと効果が出る" },
+  { icon: "flag", color: "#d9a02c", name: "作戦", text: "最初と R6/R12/R18 で1つ選ぶ。効果は最後まで続き、積み重なる" },
+  { icon: "swords", color: "#e0475a", name: "バトル", text: "自動で戦闘。負けるとライフが1減り、0でゲームオーバー" },
+];
+const helpRule = ({ icon, color, name, text }) => `
+  <li style="--hue:${color}">${emblem(icon, color)}<b>${name}</b><span>${text}</span></li>`;
+/** 最上位のレアリティが出はじめるレベル */
+const LEGEND_LEVEL = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).find(
+  (lv) => shopOddsFor(lv)[RARITY_MAX - 1] > 0,
+);
 
 /** 特性の詳細を開いたときに使う控え */
 const traitStateOf = (list) =>
