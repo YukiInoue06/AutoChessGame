@@ -195,7 +195,7 @@ export class Hud {
             }
           </div>
         </div>
-        ${foe ? "" : `<span class="unitsheet__cost">${t.cost}G</span>`}
+        ${foe ? "" : `<span class="unitsheet__cost">${glyph("coin")}${t.cost}G</span>`}
       </div>
       <div class="unitsheet__traits">${traitChips(t.traits)}</div>
       <dl class="unitsheet__stats">
@@ -245,7 +245,7 @@ export class Hud {
     const t = UNIT_TYPES[typeId];
     const url = this.showcase?.face(typeId, team);
     return (
-      `<span class="unitface" style="--hue:${cssColorOf(typeId)};--rarity:${rarityOf(typeId).color}">` +
+      `<span class="unitface" style="--hue:${cssColorOf(typeId)};--rarity:${rarityOf(typeId).color};--face:var(--face-${rarityOf(typeId).id})">` +
       (url ? `<img src="${url}" alt="" draggable="false">` : team === "enemy" ? t.glyphDark : t.glyph) +
       `</span>`
     );
@@ -1354,7 +1354,7 @@ export class Hud {
     }
     card.dataset.id = typeId;
     if (shop) {
-      badge += `<span class="card__cost">${t.cost}G</span>`;
+      badge += `<span class="card__cost">${glyph("coin")}${t.cost}G</span>`;
       if (place) badge += `<span class="card__place">${place}</span>`;
     }
     const rar = rarityOf(typeId);
@@ -1362,13 +1362,14 @@ export class Hud {
       `${t.name}（${rar.name} / ${t.role}）\n移動: ${t.moveText}\n${t.skill.name}: ${t.skill.text}`;
     const hue = cssColorOf(typeId);
     card.style.setProperty("--hue", hue);
-    // 縁の色はレアリティ。中の差し色（--hue）は種類の識別用で別もの
+    // 枠と地の色はレアリティ（絵は plates.js）
     card.style.setProperty("--rarity", rar.color);
+    card.style.setProperty("--frame", `var(--frame-card-${rar.id})`);
     card.dataset.rarity = rar.id;
     card.innerHTML = `
       <div class="card__face">${this._face(typeId, dark ? "enemy" : "player")}</div>
       <div class="card__name">${t.name}${star > 1 ? ` <span style="color:#f5c451">${"★".repeat(star)}</span>` : ""}</div>
-      <div class="card__rarity">${rar.name}</div>
+      <div class="card__rarity">${gem(rar)}<span>${rar.name}</span></div>
       <div class="card__role">${t.role}</div>
       <div class="card__traits">${traitChips(t.traits)}</div>
       <div class="card__bars">

@@ -1,5 +1,5 @@
 import { RARITY } from "../core/units.js";
-import { emblem } from "./emblems.js";
+import { emblem, mix, plateEdge, plateMask } from "./emblems.js";
 
 /**
  * ゲーム中のボタンとパネルに使う、金枠の絵。ホームの大きなボタン（home.js）と同じ意匠。
@@ -131,6 +131,19 @@ function choiceFrame(on) {
   );
 }
 
+/** ユニットのカード。選択肢の枠と同じ形で、金属の色と地がレアリティの色になる */
+function cardFrame(color) {
+  const path = notched(60, 3.5, 5.5);
+  const stops = [mix(color, "#ffffff", 0.62), color, mix(color, "#1a0b30", 0.42), mix(color, "#ffffff", 0.3)];
+  return svg(
+    60,
+    `<defs><linearGradient id="m" x2="0" y2="1">${stops.map((c, i) => `<stop offset="${[0, 0.3, 0.7, 1][i]}" stop-color="${c}"/>`).join("")}</linearGradient>` +
+      `<linearGradient id="f" x2="0" y2="1"><stop stop-color="${mix(color, "#161c33", 0.72)}"/><stop offset=".6" stop-color="#171d33"/><stop offset="1" stop-color="#121728"/></linearGradient></defs>` +
+      `<path d="${path}" fill="url(#f)" stroke="#1c0c24" stroke-width="5" paint-order="stroke"/>` +
+      `<path d="${path}" fill="none" stroke="url(#m)" stroke-width="2.2"/>`,
+  );
+}
+
 /**
  * バーの縁。ローディングのバーと同じ、両端のとがった形。
  * 横 120 のうち左右 24 ずつが、伸ばさない端。中身の上に重ねるので、真ん中は空けておく
@@ -172,6 +185,13 @@ export function installPlates(root = document.documentElement) {
   set("badge-level", emblem("", "#3f7cf0"));
   set("frame-choice", choiceFrame(false));
   set("frame-choice-on", choiceFrame(true));
-  for (const r of RARITY) if (r) set(`frame-sheet-${r.id}`, sheetFrame(r.color));
+  set("face-edge", plateEdge());
+  set("face-mask", plateMask());
+  for (const r of RARITY) {
+    if (!r) continue;
+    set(`frame-sheet-${r.id}`, sheetFrame(r.color));
+    set(`frame-card-${r.id}`, cardFrame(r.color));
+    set(`face-${r.id}`, emblem("", r.color));
+  }
   root.dataset.plates = "true";
 }

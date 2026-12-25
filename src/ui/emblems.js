@@ -10,7 +10,7 @@ const INK = "#2a1030";
 let serial = 0;
 
 /** #rrggbb どうしを混ぜる */
-function mix(a, b, t) {
+export function mix(a, b, t) {
   const at = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
   return `#${[0, 1, 2]
     .map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, "0"))
@@ -220,6 +220,13 @@ export function emblem(name, color, shape = "plate") {
     ${name && art(name, id, mix(base, "#1a0b30", 0.2))}
   </svg>`;
 }
+
+/** 紋章の台の、金の縁だけ。ユニットの顔の上に重ねる */
+export const plateEdge = () =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff6c8"/><stop offset=".42" stop-color="#ffd05a"/><stop offset=".6" stop-color="#d98f26"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs>` +
+  `<path d="${SHAPES.plate[0]}" fill="none" stroke="url(#g)" stroke-width="3.2" stroke-linejoin="round"/></svg>`;
+/** 紋章の台の形。ユニットの顔をこの形に切り抜く */
+export const plateMask = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path d="${SHAPES.plate[0]}"/></svg>`;
 
 /** 台のない絵だけのもの。すでに金枠のあるボタンの中や、文の途中に置く */
 export function glyph(name, tint = TINTS[name] ?? IVORY) {
