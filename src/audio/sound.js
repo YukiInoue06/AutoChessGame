@@ -1,20 +1,19 @@
 /**
  * 音まわり。
  *
- * 音源ファイルは持たず、すべて**計算で合成**する。
- *   - 読み込み待ちがない（アセットが増えない）
- *   - 単一ファイルに固めても外部リクエストが発生しない
- *   - 音色をコードで調整できる
+ * 戦闘の曲は、本物の楽器の録音から作った音源ファイル（assets/bgm）を読み込む。
+ * それ以外は音源ファイルを持たず、**計算で合成**する。
  *
  * ボタンや購入などの効果音は、鳴らすたびに WebAudio で作る。
- * 曲（score.js）と攻撃の音（strikes.js）は起動したあとに裏で波形にしておき（composer.js）、
- * ここでは再生だけをする。
+ * タイトルとショップの曲（score.js）と攻撃の音（strikes.js）は、起動したあとに裏で波形にしておき
+ * （composer.js）、ここでは再生だけをする。
  *
  * ブラウザの自動再生規制があるので、AudioContext は
  * 最初に触れてもらう（unlock）まで作らない。タイトルから曲を鳴らせるように、
  * まだ触れていなければ、読み込みの終わりに一度触れてもらう（ready）。
  */
 
+import { RECORDINGS } from "./recordings.js";
 import { strikeKey } from "./strikes.js";
 import { RATE } from "./synth.js";
 import { WORKS } from "./works.js";
@@ -22,8 +21,13 @@ import { WORKS } from "./works.js";
 /** 音作りの Worker を開く。1枚の HTML にまとめるときは、中身を埋め込んだものに置き換わる */
 const openComposer = () => new Worker(new URL("./composer.js", import.meta.url), { type: "module" });
 
+/** 録音した曲を読み込む。1枚の HTML にまとめるときは、中身を埋め込んだものに置き換わる */
+const openRecording = (name) => fetch(new URL(`../../assets/bgm/${name}.mp3`, import.meta.url));
+
 /** 曲が消えるまでの秒数 */
 const FADE_OUT = 0.6;
+/** 録音の離れた場所どうしを、重ねてつなぐ秒数 */
+const JOIN = 0.04;
 
 /** 戦闘の音を同時に鳴らす数の上限。混み合ったら、上限の小さいものから省く */
 const VOICES = { swing: 7, poof: 7, hit: 11, drop: 13, cast: 14, heal: 14, fall: 16, skill: 18 };
@@ -376,13 +380,11 @@ export class Sound {
    * 鳴らさない設定のものは作らず、設定を変えたときに改めて呼ぶ。
    */
   prepare() {
-    const names = [this.bgmOn && "title", this.seOn && "strikes", this.bgmOn && "shop", this.bgmOn && "battle"].filter((name) => name && !this._asked.has(name));
+    if (this.bgmOn) for (const name of Object.keys(RECORDINGS)) this._load(name);
+    const names = [this.bgmOn && "title", this.seOn && "strikes", this.bgmOn && "shop"].filter((name) => name && !this._asked.has(name));
     if (names.length === 0) return;
     for (const name of names) this._asked.add(name);
-    const keep = (name, made) => {
-      this._made[name] = made;
-      if (this.track === name) this._startMusic();
-    };
+    const keep = (name, made) => this._keep(name, made);
     const missing = () => names.filter((name) => !this._made[name]);
 
     try {
@@ -399,6 +401,30 @@ export class Sound {
       for (const name of names) worker.postMessage(name);
     } catch {
       this._composeHere(names, keep);
+    }
+  }
+
+  /** できあがった音をしまう。待っていた曲なら、すぐに鳴らす */
+  _keep(name, made) {
+    this._made[name] = made;
+    if (this.track === name) this._startMusic();
+  }
+
+  /** 録音した曲を読み込んでおく。失敗したら、次に prepare() が呼ばれたときにやり直す */
+  async _load(name) {
+    if (this._asked.has(name)) return;
+    this._asked.add(name);
+    try {
+      const response = await openRecording(name);
+      if (!response.ok) throw new Error(`${response.status}`);
+      const bytes = await response.arrayBuffer();
+      // AudioContext は触れてもらうまで作れないので、書き出し用のほうで波形に戻す
+      const Decoder = window.OfflineAudioContext ?? window.webkitOfflineAudioContext;
+      const buffer = await new Promise((done, fail) => new Decoder(2, 1, 44100).decodeAudioData(bytes, done, fail)?.catch?.(fail));
+      this._keep(name, { ...RECORDINGS[name], recording: buffer });
+    } catch (error) {
+      this._asked.delete(name);
+      console.warn(`曲を読み込めませんでした: ${name}`, error);
     }
   }
 
@@ -426,6 +452,8 @@ export class Sound {
     this.track = track;
     this._stopMusic();
     this._startMusic();
+    // 読み込みに失敗していた曲なら、もう一度読み込む
+    if (track) this.prepare();
   }
 
   /** いま流したい曲を鳴らす。曲がまだできていなければ、できたときに改めて呼ばれる */
@@ -434,37 +462,59 @@ export class Sound {
     if (!song || !this.ctx || !this.bgmOn || this._playing) return;
     const out = this.ctx.createGain();
     out.connect(this.musicGain);
-    const sources = [];
-    const play = (wave, at, offset = 0) => {
-      const source = this.ctx.createBufferSource();
-      source.buffer = this._waveBuffer(wave);
-      source.connect(out);
-      source.start(at, offset);
-      sources.push(source);
-      return source;
-    };
-
-    let at = this.ctx.currentTime + 0.05;
-    if (song.intro) {
-      play(song.intro, at);
-      at += song.intro.seconds;
-    } else {
-      out.gain.setValueAtTime(0, at);
-      out.gain.linearRampToValueAtTime(1, at + 0.5);
+    if (song.recording) {
+      this._playing = { song, out, sources: this._playRecording(song, out) };
+      return;
     }
-    const offset = song.cues ? song.cues[0] : song.resume ? (song.rest ?? 0) : 0;
-    song.cues?.push(song.cues.shift());
-    const body = play(song.body, at, offset);
-    body.loop = true;
-    this._playing = { song, out, sources, at, offset, length: body.buffer.duration };
+    const at = this.ctx.currentTime + 0.05;
+    out.gain.setValueAtTime(0, at);
+    out.gain.linearRampToValueAtTime(1, at + 0.5);
+    const offset = song.resume ? (song.rest ?? 0) : 0;
+    const source = this.ctx.createBufferSource();
+    source.buffer = this._waveBuffer(song.body);
+    source.loop = true;
+    source.connect(out);
+    source.start(at, offset);
+    this._playing = { song, out, sources: [source], at, offset };
+  }
+
+  /** 録音した曲を鳴らす。前奏のあと、cues の場所へ移って、loop の範囲をくり返す */
+  _playRecording(song, out) {
+    const now = this.ctx.currentTime + 0.03;
+    const [cue] = song.cues;
+    song.cues = [...song.cues.slice(1), cue];
+    const play = () => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = song.recording;
+      const gain = this.ctx.createGain();
+      source.connect(gain).connect(out);
+      return { source, gain: gain.gain };
+    };
+    const body = play();
+    body.source.loop = true;
+    [body.source.loopStart, body.source.loopEnd] = song.loop;
+    // 前奏のすぐ後ろから始めるなら、もともとつながっている
+    if (cue === song.intro) {
+      body.source.start(now);
+      return [body.source];
+    }
+    const from = now + song.intro - JOIN;
+    const intro = play();
+    intro.source.start(now, 0, song.intro);
+    intro.gain.setValueAtTime(1, from);
+    intro.gain.linearRampToValueAtTime(0, from + JOIN);
+    body.gain.setValueAtTime(0, from);
+    body.gain.linearRampToValueAtTime(1, from + JOIN);
+    body.source.start(from, cue - JOIN);
+    return [intro.source, body.source];
   }
 
   _stopMusic() {
     if (!this._playing) return;
-    const { song, out, sources, at, offset, length } = this._playing;
+    const { song, out, sources, at, offset } = this._playing;
     this._playing = null;
     const now = this.ctx.currentTime;
-    song.rest = (offset + Math.max(0, now - at)) % length;
+    if (song.resume) song.rest = (offset + Math.max(0, now - at)) % sources[0].buffer.duration;
     out.gain.cancelScheduledValues(now);
     out.gain.setTargetAtTime(0, now, FADE_OUT / 5);
     for (const source of sources) source.stop(now + FADE_OUT);
