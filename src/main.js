@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { createStage, worldOf, COLORS } from "./render/scene.js";
-import { UnitView, DEATH_TIME } from "./render/unitView.js";
+import { UnitView, DEATH_TIME, DEATH_LAND } from "./render/unitView.js";
 import { prepareCharacters } from "./render/characters.js";
 import { Effects } from "./render/effects.js";
 import * as fx from "./render/attackEffects.js";
@@ -500,6 +500,7 @@ function handleEvent(type, p) {
       effects.floatingText(headPos(p.unit, 0.34), `+${p.amount}`, "#7ef2a8", { scale: 0.55 });
       const v = viewOf(p.unit);
       if (v) fx.heal(effects, v);
+      hear(p.unit, "heal");
       break;
     }
 
@@ -517,6 +518,9 @@ function handleEvent(type, p) {
         effects.after(v.hitDelay ?? 0, () => {
           v.die();
           effects.after(DEATH_TIME * 0.72, () => effects.poof(area));
+          hear(p.unit, "fall", 0, area);
+          hear(p.unit, "drop", DEATH_LAND, area);
+          hear(p.unit, "poof", DEATH_TIME * 0.72, area);
         });
         if (v.unit.uid === selectedUid) {
           selectedUid = null;

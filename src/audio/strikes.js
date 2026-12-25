@@ -4,6 +4,9 @@
  * 衣装や武器に合わせて、ユニットごとに別の音を持つ。
  *   swing … 武器を振る・弾を撃つ   hit … 当たる
  *   cast  … スキルの構え（ためのあるものだけ）   skill … スキルが炸裂する
+ *   fall  … やられて崩れる   drop … 体が床に着く   poof … 煙になって消える   heal … 回復した
+ *
+ * 倒れる音は、鎧やローブなど体つきごと（BODY）に、獣・魔族・石像はそれぞれに持つ。
  *
  * 戦闘中は1秒に何十回も鳴るので、曲と同じように先に波形にしておき、鳴らすときは再生だけで済ませる。
  * 音程のある音は、BGM（イ短調）とぶつからない A・C・D・E・G でそろえている。
@@ -343,11 +346,16 @@ const RECIPES = {
     swing: () => voice(0.15, bend(150, 210, 130), { rough: 0.75, mouth: [700, 1700] }),
     hit: () => mix([slash(0.03, 5200, 2600), 0.9], [thud(330, 0.06, { skin: 1.5 }), 0.6], [claws(0.09, 6000, 2000), 0.7, 0.02]),
     skill: () => mix([voice(0.34, bend(170, 290, 150), { rough: 0.7, mouth: [800, 1900] }), 0.8], [claws(0.13, 7200, 1700), 1], [claws(0.13, 7800, 1900), 1, 0.16], [thud(190, 0.14), 0.6, 0.16]),
+    /** キャンと鳴く */
+    fall: () => voice(0.34, bend(430, 780, 300, 0.15), { rough: 0.35, mouth: [900, 2100], fade: 0.35 }),
+    drop: () => mix([thud(150, 0.2), 1], [air(0.16, 300, 900, { peak: 0.2 }), 0.3]),
   },
   bear: {
     swing: () => mix([voice(0.24, bend(78, 104, 66), { rough: 0.85, mouth: [380, 850] }), 1], [air(0.24, 280, 1000), 0.5]),
     hit: () => mix([thud(98, 0.26, { skin: 1.2 }), 1], [claws(0.14, 3600, 900), 0.8]),
     skill: () => mix([voice(0.7, bend(82, 138, 70, 0.2), { rough: 0.9, mouth: [480, 1000, 2100], fade: 0.5 }), 1], [thud(60, 0.55, { skin: 1 }), 1, 0.02], [claws(0.24, 4600, 700), 0.8, 0.02], [rubble(8, 0.34), 0.45, 0.08]),
+    fall: () => voice(0.62, bend(122, 104, 48, 0.1), { rough: 0.85, mouth: [430, 920], fade: 0.3 }),
+    drop: () => mix([thud(62, 0.45, { skin: 0.9 }), 1], [air(0.24, 200, 700, { peak: 0.15 }), 0.35]),
   },
   /** 羽ばたきと、猛禽の爪 */
   griffon: {
@@ -356,6 +364,8 @@ const RECIPES = {
     /** 鳴いて、舞い降りる */
     cast: () => mix([voice(0.38, bend(1150, 1750, 820, 0.2), { rough: 0.35, mouth: [1800, 3300], fade: 0.4 }), 0.7], [air(0.4, 300, 1300, { peak: 0.8 }), 0.5]),
     skill: () => mix([air(0.5, 350, 2800, { q: 0.9, peak: 0.12 }), 1], [claws(0.2, 6600, 1400), 0.8], [thud(92, 0.35), 0.9]),
+    fall: () => voice(0.42, bend(1500, 1320, 540, 0.1), { rough: 0.4, mouth: [1700, 3000], fade: 0.3 }),
+    drop: () => mix([thud(108, 0.3), 1], [air(0.14, 260, 1100, { q: 1, peak: 0.3 }), 0.5, 0.03], [air(0.14, 260, 900, { q: 1, peak: 0.3 }), 0.35, 0.15]),
   },
 
   // ---- 魔族
@@ -364,6 +374,8 @@ const RECIPES = {
     swing: () => mix([voice(0.12, bend(420, 760, 520, 0.6), { rough: 0.45, mouth: [1200, 2600] }), 0.55], [flame(0.2, { high: 3600 }), 0.8]),
     hit: () => mix([flame(0.2, { high: 5000, attack: 0.003, fade: 0.22 }), 1], [thud(210, 0.12), 0.7]),
     skill: () => mix([blast(0.6, 92), 1], [flame(0.55, { high: 3400, attack: 0.04 }), 0.6, 0.04], [voice(0.3, bend(520, 900, 480, 0.4), { rough: 0.5, mouth: [1300, 2700] }), 0.3, 0.1]),
+    fall: () => voice(0.3, bend(900, 1120, 380, 0.15), { rough: 0.5, mouth: [1300, 2700], fade: 0.35 }),
+    drop: () => mix([thud(230, 0.12), 1], [flame(0.3, { high: 3000, attack: 0.02 }), 0.4]),
   },
   /** 甘い、すべる音 */
   succubus: {
@@ -376,12 +388,16 @@ const RECIPES = {
     swing: () => mix([air(0.28, 280, 1600, { q: 1 }), 1], [slide(130, 75, 0.26), 0.45], [flame(0.24, { high: 1600 }), 0.35]),
     hit: () => mix([slash(0.22, 3800, 500), 0.9], [thud(84, 0.32, { skin: 1 }), 1], [metal(380, 0.16, { bright: 0.7 }), 0.4]),
     skill: () => mix([chord("choir", "A2 C3 E3", 0.7), 0.7], [blast(0.8, 52), 1], [slash(0.34, 6200, 500), 0.6], [rubble(9, 0.35, 240), 0.45, 0.04], [flame(0.8, { high: 1900, attack: 0.12 }), 0.45, 0.1]),
+    fall: () => mix([voice(0.7, bend(190, 250, 66, 0.12), { rough: 0.7, mouth: [760, 1650, 2700], fade: 0.3 }), 1], [chord("choir", "A3 C4 E4", 0.35), 0.6], [slide(659, 110, 0.7, { sway: 0.04, peak: 0.06 }), 0.4]),
+    drop: () => mix([thud(54, 0.6, { skin: 1 }), 1], [metal(330, 0.2), 0.35, 0.02], [flame(0.7, { high: 1500, attack: 0.05 }), 0.45, 0.05]),
   },
 
   // ---- 召喚された石像とボス
   golem: {
     swing: () => grind(0.2, 700),
     hit: () => mix([thud(105, 0.22, { skin: 1.1 }), 1], [rubble(3, 0.1, 300), 0.6, 0.015]),
+    fall: () => mix([thud(120, 0.18, { skin: 1.2 }), 0.8], [grind(0.28, 950), 0.7, 0.03]),
+    drop: () => mix([thud(78, 0.4, { skin: 1 }), 1], [rubble(12, 0.45, 210), 0.75, 0.01]),
   },
   bossGolem: {
     swing: () => mix([grind(0.4, 480), 1], [air(0.36, 140, 700, { q: 1 }), 0.6]),
@@ -389,6 +405,8 @@ const RECIPES = {
     cast: () => grind(0.35, 900),
     /** 大地割り */
     skill: () => mix([blast(1.3, 40), 1], [thud(66, 0.7, { skin: 1.4 }), 0.8], [rubble(24, 1, 150), 0.8, 0.05], [grind(1.1, 420), 0.6]),
+    fall: () => mix([thud(60, 0.5, { skin: 1.2 }), 0.8], [grind(0.8, 700), 0.9], [rubble(10, 0.7, 210), 0.6, 0.06]),
+    drop: () => mix([blast(1.4, 36), 1], [rubble(30, 1.2, 145), 0.9, 0.04], [grind(0.9, 380), 0.5]),
   },
   bossDragon: {
     swing: () => mix([voice(0.4, bend(58, 82, 48), { rough: 0.9, mouth: [320, 780, 1500] }), 1], [air(0.36, 160, 900, { q: 1 }), 0.6]),
@@ -397,13 +415,59 @@ const RECIPES = {
     cast: () => voice(0.9, bend(64, 132, 56, 0.35), { rough: 0.9, mouth: [420, 950, 2200], attack: 0.08, fade: 0.55 }),
     /** 炎のブレス */
     skill: () => mix([flame(1.7, { high: 3800, low: 500, attack: 0.09, fade: 0.55 }), 1], [flame(1.6, { high: 900, low: 160, attack: 0.05, fade: 0.6 }), 0.8], [blast(0.8, 46), 0.5, 0.05]),
+    fall: () => voice(1.15, bend(118, 104, 36, 0.12), { rough: 0.9, mouth: [420, 950, 2200], attack: 0.04, fade: 0.3 }),
+    drop: () => mix([thud(40, 0.95, { skin: 1 }), 1], [thud(82, 0.4), 0.6, 0.09], [rubble(12, 0.6, 170), 0.45, 0.06], [air(0.5, 150, 700, { q: 1, peak: 0.15 }), 0.5]),
+  },
+
+  // ---- 倒れる音。体つきごと
+  /** 鎧がガシャンと鳴る */
+  armor: {
+    fall: () => mix([metal(540, 0.14, { bright: 0.8 }), 0.55], [slash(0.1, 3600, 700), 0.5], [thud(130, 0.16), 0.6], [slide(523, 175, 0.32, { peak: 0.05 }), 0.45]),
+    drop: () => mix([thud(95, 0.3, { skin: 1 }), 1], [scatter(7, 0.26, () => metal(700 + rand() * 1500, 0.05, { bright: 0.8 })), 0.6, 0.01]),
+  },
+  /** 大柄な体と、重い得物 */
+  heavy: {
+    fall: () => mix([thud(92, 0.28, { skin: 1 }), 0.8], [metal(330, 0.16, { bright: 0.7 }), 0.4], [slide(330, 98, 0.4, { peak: 0.05 }), 0.5]),
+    drop: () => mix([thud(58, 0.5, { skin: 1 }), 1], [metal(360, 0.16), 0.4, 0.05], [rubble(6, 0.24, 210), 0.45, 0.02]),
+  },
+  /** 身軽な服。得物が手から落ちる */
+  light: {
+    fall: () => mix([slash(0.09, 4200, 1200), 0.55], [thud(210, 0.1), 0.6], [slide(659, 220, 0.27, { peak: 0.06 }), 0.5]),
+    drop: () => mix([thud(140, 0.22), 1], [thud(430, 0.05, { skin: 1.5 }), 0.4, 0.07], [thud(520, 0.05, { skin: 1.5 }), 0.25, 0.14]),
+  },
+  /** ローブ。魔力が抜け、杖が転がる */
+  robe: {
+    fall: () => mix([slide(880, 330, 0.36, { sway: 0.03, peak: 0.06 }), 0.6], [air(0.3, 700, 2400, { peak: 0.15 }), 0.4], [bell("E5", 0.4, { bright: 0.35 }), 0.4], [thud(230, 0.09), 0.4]),
+    drop: () => mix([thud(125, 0.22), 0.8], [air(0.22, 500, 1700, { peak: 0.2 }), 0.45], [thud(560, 0.05, { skin: 1.5 }), 0.4, 0.05], [thud(610, 0.05, { skin: 1.5 }), 0.28, 0.12], [thud(640, 0.05, { skin: 1.5 }), 0.18, 0.17]),
+  },
+
+  // ---- 全員共通
+  all: {
+    /** 煙と小さな星になって消える */
+    poof: () => mix([air(0.24, 350, 1700, { q: 0.8, peak: 0.12 }), 1], [run("A6 E7", 0.05, (n) => bell(n, 0.25, { bright: 0.3 })), 0.25, 0.03]),
+    /** 体力が戻る。上へのぼる、やわらかい鈴 */
+    heal: ["A5 E6 A6", "C6 E6 C7", "G5 D6 G6"].map((notes) => () => mix([run(notes, 0.06, (n) => bell(n, 0.45, { bright: 0.28 })), 1], [slide(440, 880, 0.3, { peak: 0.5 }), 0.22], [air(0.35, 2400, 5600, { q: 2, peak: 0.4 }), 0.12])),
   },
 };
+
+/** 倒れる音を体つきでそろえるもの */
+const BODY = {
+  ...Object.fromEntries(["pawn", "knight", "warrior", "paladin", "dragoon", "guardian"].map((id) => [id, "armor"])),
+  ...Object.fromEntries(["rook", "king", "berserker"].map((id) => [id, "heavy"])),
+  ...Object.fromEntries(["archer", "thief", "ninja", "sniper", "bard"].map((id) => [id, "light"])),
+  ...Object.fromEntries(["bishop", "queen", "cleric", "wizard", "summoner", "icemage", "succubus"].map((id) => [id, "robe"])),
+};
+
+/**
+ * 鳴らす音の名前。ユニット自身の音 → 体つきの音 → 全員共通の音、の順に探す
+ * @param {object} made strikes() の結果
+ */
+export const strikeKey = (made, typeId, part) => [typeId, BODY[typeId], "all"].map((owner) => `${owner}.${part}`).find((key) => made[key]);
 
 // ---------------------------------------------------------------- 仕上げ
 
 /** 役割ごとの大きさ。振る音は控えめに、当たる音とスキルを立てる */
-const LOUD = { swing: 0.075, hit: 0.15, cast: 0.13, skill: 0.24 };
+const LOUD = { swing: 0.075, hit: 0.15, cast: 0.13, skill: 0.24, fall: 0.17, drop: 0.13, poof: 0.05, heal: 0.11 };
 const BOSS = 1.3;
 /** 撃つ音のほうが主役になるもの */
 const LEAD = { "sniper.swing": 1.9, "bard.swing": 1.5, "archer.swing": 1.4 };

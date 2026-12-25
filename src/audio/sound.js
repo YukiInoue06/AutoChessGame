@@ -14,6 +14,7 @@
  * 最初のタップ（unlock）まで作らない。
  */
 
+import { strikeKey } from "./strikes.js";
 import { RATE } from "./synth.js";
 import { WORKS } from "./works.js";
 
@@ -23,14 +24,16 @@ const openComposer = () => new Worker(new URL("./composer.js", import.meta.url),
 /** 曲が消えるまでの秒数 */
 const FADE_OUT = 0.6;
 
-/** 戦闘の音を同時に鳴らす数の上限。混み合ったら、振る音 → 当たる音の順に省く */
-const VOICES = { swing: 7, hit: 11, cast: 14, skill: 18 };
+/** 戦闘の音を同時に鳴らす数の上限。混み合ったら、上限の小さいものから省く */
+const VOICES = { swing: 7, poof: 7, hit: 11, drop: 13, cast: 14, heal: 14, fall: 16, skill: 18 };
 /** 同じ音を続けて鳴らすときに空ける秒数 */
 const SAME_GAP = 0.05;
 /** 戦闘の音の大きさ。曲と同じか、少し前に出るくらい */
 const STRIKE_GAIN = 0.45;
+/** 混み合っていても聞き分けたいもの */
+const VITAL = ["skill", "fall", "heal"];
 /** 重なるほど1つずつを小さくして、大勢の戦いや早送りでも、うるさくならないようにする */
-const crowded = (voices, part) => 1 / Math.sqrt(1 + voices / (part === "skill" ? 6 : 2));
+const crowded = (voices, part) => 1 / Math.sqrt(1 + voices / (VITAL.includes(part) ? 6 : 2));
 
 const KEY = "autochess.sound";
 
@@ -307,15 +310,17 @@ export class Sound {
   }
 
   /**
-   * 戦闘の音。ユニットごとに別の音が鳴る（strikes.js）。
+   * 戦闘の音。ユニットごとに別の音が鳴る。part の種類は strikes.js の先頭にある。
    * @param {string} typeId
-   * @param {"swing"|"hit"|"cast"|"skill"} part その音を持たないユニットなら、何も鳴らさない
+   * @param {keyof typeof VOICES} part その音を持たないユニットなら、何も鳴らさない
    * @param {number} pan 鳴る場所。-1（左）〜1（右）
    */
   strike(typeId, part, pan = 0) {
-    const key = `${typeId}.${part}`;
-    const waves = this._made.strikes?.[key];
-    if (!waves || !this.seOn || this.ctx?.state !== "running") return;
+    const { strikes } = this._made;
+    if (!strikes || !this.seOn || this.ctx?.state !== "running") return;
+    const key = strikeKey(strikes, typeId, part);
+    if (!key) return;
+    const waves = strikes[key];
     const now = this.ctx.currentTime;
     const last = this._last.get(key) ?? { at: -1, turn: 0 };
     if (this._voices >= VOICES[part] || now - last.at < SAME_GAP) return;

@@ -18,6 +18,8 @@ const BODY_SCALE = 1.16;
 /** 退場の長さ（秒）と、そのうち倒れ込みに使う割合 */
 export const DEATH_TIME = 0.9;
 const DEATH_FALL = 0.6;
+/** 倒れ始めてから、体が床に着くまでの秒数（motion.js の倒れ込みは、割合 1/1.6 のところで寝きる） */
+export const DEATH_LAND = (DEATH_TIME * DEATH_FALL) / 1.6;
 
 /** クリック・タップの当たり判定。手足の形によらず、体をおおう筒で取る */
 const HIT_GEO = new THREE.CylinderGeometry(0.34, 0.36, 1.1, 8).translate(0, 0.55, 0);
