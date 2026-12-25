@@ -30,6 +30,8 @@ const VOICES = { swing: 7, poof: 7, hit: 11, drop: 13, cast: 14, heal: 14, fall:
 const SAME_GAP = 0.05;
 /** 戦闘の音の大きさ。曲と同じか、少し前に出るくらい */
 const STRIKE_GAIN = 0.45;
+/** 低く鳴らすときの速さ。ちょうど4度下がり、BGM（イ短調）の音階から外れない */
+const LOW_RATE = 0.75;
 /** 混み合っていても聞き分けたいもの */
 const VITAL = ["skill", "fall", "heal"];
 /** 重なるほど1つずつを小さくして、大勢の戦いや早送りでも、うるさくならないようにする */
@@ -313,25 +315,29 @@ export class Sound {
    * 戦闘の音。ユニットごとに別の音が鳴る。part の種類は strikes.js の先頭にある。
    * @param {string} typeId
    * @param {keyof typeof VOICES} part その音を持たないユニットなら、何も鳴らさない
-   * @param {number} pan 鳴る場所。-1（左）〜1（右）
+   * @param {object} [how]
+   * @param {number} [how.pan] 鳴る場所。-1（左）〜1（右）
+   * @param {boolean} [how.low] 低く鳴らす
    */
-  strike(typeId, part, pan = 0) {
+  strike(typeId, part, { pan = 0, low = false } = {}) {
     const { strikes } = this._made;
     if (!strikes || !this.seOn || this.ctx?.state !== "running") return;
     const key = strikeKey(strikes, typeId, part);
     if (!key) return;
     const waves = strikes[key];
     const now = this.ctx.currentTime;
-    const last = this._last.get(key) ?? { at: -1, turn: 0 };
+    // 高さがちがえば別の音とみなす
+    const slot = low ? `${key}.low` : key;
+    const last = this._last.get(slot) ?? { at: -1, turn: 0 };
     if (this._voices >= VOICES[part] || now - last.at < SAME_GAP) return;
-    this._last.set(key, { at: now, turn: last.turn + 1 });
+    this._last.set(slot, { at: now, turn: last.turn + 1 });
 
     const i = last.turn % waves.length;
     waves[i] = this._toBuffer(waves[i]);
     const source = this.ctx.createBufferSource();
     source.buffer = waves[i];
     // 毎回まったく同じだと機械のように聞こえるので、高さを少し揺らす。音程のある音は大きく動かさない
-    source.playbackRate.value = 1 + (Math.random() - 0.5) * (waves.length > 1 ? 0.004 : part === "skill" ? 0.02 : 0.07);
+    source.playbackRate.value = (low ? LOW_RATE : 1) * (1 + (Math.random() - 0.5) * (waves.length > 1 ? 0.004 : part === "skill" ? 0.02 : 0.07));
     const gain = this.ctx.createGain();
     gain.gain.value = STRIKE_GAIN * (0.9 + Math.random() * 0.2) * crowded(this._voices, part);
     source.connect(gain);
