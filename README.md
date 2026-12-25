@@ -266,12 +266,12 @@ PCでは左のパネルに名前と効果まで、スマホでは盤の上にア
 
 ## 音
 
-戦闘の BGM は、**本物の楽器の録音**から演奏した音源ファイル（`assets/bgm/battle.mp3`、約1.2MB）です。
+BGM は、**本物の楽器の録音**から演奏した音源ファイル（`assets/bgm/`、3曲で約3MB）です。
 それ以外は音源ファイルを持たず、すべて計算で合成しています。
 
 | 種類 | 内容 |
 | --- | --- |
-| BGM（title） | タイトルと作戦選び。ホルンの独奏で主題を始め、弦・木管・合唱が加わって全員の合奏になる16小節（84BPM、イ短調） |
+| BGM（title） | タイトルと作戦選び。ホルンの独奏で主題を始め、弦・木管・ハープが加わって全員の合奏になる16小節（84BPM、イ短調） |
 | BGM（shop） | ショップと配置。はじく弦の上でクラリネットとフルートが歌う、軽やかな16小節（108BPM、ハ長調）。画面を開き直しても、止めたところから続ける |
 | BGM（battle） | バトル中。オーケストラの勇ましい戦いの音楽（148BPM、イ短調）。2小節の前奏のあと、弦が駆ける上のホルンの主題 → 全員の主題 → 弦が歌う長調の凱歌 → 金管のファンファーレ、の32小節をくり返す。バトルごとに、始まる場所を変える |
 | 攻撃の音 | 29体それぞれに別の音。武器を振る・撃つ音と当たる音、スキルの音がある（吟遊詩人は弾くたびに音程が変わる） |
@@ -284,16 +284,16 @@ PCでは左のパネルに名前と効果まで、スマホでは盤の上にア
 （BGM を切っているときと、読み込み中にもう触れていたときは出しません）。
 タブが隠れている間は自動で止まります。
 
-ボタンや購入などの効果音は、鳴らすたびに作ります。タイトルとショップの BGM と攻撃の音は計算が重いので、読み込みの間から
-裏（Worker）で波形にしておき、遊んでいる間は再生だけをします。
+ボタンや購入などの効果音は、鳴らすたびに作ります。攻撃の音は計算が重いので、読み込みの間から
+裏（Worker）で波形にしておき、遊んでいる間は再生だけをします。BGM は使う順に裏で読み込みます。
 戦闘の音は鳴る場所に合わせて左右に振り、混み合うほど1つずつを小さくして、振る音から順に省きます。
 
-タイトルとショップの曲を直すときは `score.js`（譜面・楽器の音量）、攻撃の音は `strikes.js`（ユニットごとの音の組み合わせ）、
-楽器の音色は `orchestra.js`、残響は `synth.js` を触ります。ユニットを足したら `strikes.js` にも音を足します。
+攻撃の音を直すときは `strikes.js`（ユニットごとの音の組み合わせ）と `synth.js`（楽器の音色）を触ります。
+ユニットを足したら `strikes.js` にも音を足します。
 
-戦闘の曲を直すときは `scripts/bgm/battle.js`（譜面・楽器の音量）を触り、`node scripts/bgm/render.js <音源集の場所>` で
-作り直します（15秒ほど。音源集の取り込み方は `render.js` の先頭）。1音ごとに、高さ・強さ・弾き方の近い録音を選び、
-人数の多い楽器は別々の録音を重ね、座る位置に置いてホールの響きをつけています。
+BGM を直すときは `scripts/bgm/` の `title.js`・`shop.js`・`battle.js`（譜面・楽器の音量）を触り、
+`node scripts/bgm/render.js <音源集の場所>` で作り直します（3曲で40秒ほど。音源集の取り込み方は `render.js` の先頭）。
+1音ごとに、高さ・強さ・弾き方の近い録音を選び、人数の多い楽器は別々の録音を重ね、座る位置に置いてホールの響きをつけています。
 
 ## 戦闘のしくみ
 
@@ -438,14 +438,10 @@ src/
     effects.js        演出を出す道具（斬撃・衝撃波・飛び道具・立ち上がる岩や氷・ダメージ数値）
     stamps.js         星・炎・煙・ハートなどの絵。何十個出ても1回の描画でまとめて出す
   audio/sound.js      効果音と、BGMの再生（WebAudio）
-  audio/score.js      タイトルとショップのBGMの譜面
-  audio/notation.js   譜面の書き方（戦闘の曲と共通）
-  audio/recordings.js 録音した曲の、くり返しの位置など（scripts/bgm が書き出す）
+  audio/recordings.js BGMの、くり返しの位置など（scripts/bgm が書き出す）
   audio/strikes.js    ユニットごとの、攻撃とスキルの音
-  audio/orchestra.js  そのBGMで使う、計算で作る楽器
-  audio/synth.js      音作りの道具と残響、攻撃の音に使う楽器
-  audio/works.js      裏で作っておく音の一覧
-  audio/composer.js   それを裏で作る Worker
+  audio/synth.js      攻撃の音に使う、音作りの道具と楽器
+  audio/composer.js   攻撃の音を裏で作る Worker
   input/placement.js  ドラッグ配置とコマ選択
   ui/hud.js           DOM の UI（ヘッダー・ログ・各種オーバーレイ）
   ui/coach.js         チュートリアルの案内役（押すところだけを空ける幕・光る枠・吹き出し）
@@ -455,9 +451,9 @@ src/
   ui/loading.js       起動時のローディング画面（進み具合・失敗時の表示）
   ui/verdict.js       ラウンドの勝敗の演出（縁取りの見出し・紙吹雪・倒れるキング）
 scripts/serve.js      依存なしの静的サーバ
-scripts/bgm/          戦闘の曲を、楽器の録音から作り直す（譜面・楽器・ホールの響き）
+scripts/bgm/          BGMを、楽器の録音から作り直す（譜面・楽器・ホールの響き）
 scripts/subset-fonts.py  同梱の書体を、画面で使う文字だけに絞って作り直す
-assets/bgm/           戦闘の曲
+assets/bgm/           BGM（タイトル・ショップ・戦闘）
 vendor/three/         Three.js r185（MIT）
 vendor/fonts/         書体（Cinzel / しっぽり明朝 B1 / Zen角ゴシック New。SIL OFL 1.1）
 ```
@@ -470,4 +466,4 @@ vendor/fonts/         書体（Cinzel / しっぽり明朝 B1 / Zen角ゴシッ�
 
 同梱の Three.js は MIT ライセンスです（`vendor/three/LICENSE`）。
 同梱の書体は SIL Open Font License 1.1 です（`vendor/fonts/OFL.txt`）。
-戦闘の曲は、Versilian Studios の [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE)（CC0 1.0）の録音から作りました。
+BGM は、Versilian Studios の [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE)（CC0 1.0）の録音から作りました。
