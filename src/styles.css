@@ -567,9 +567,10 @@ html, body {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   max-width: 480px;
-  margin-top: 14px;
 }
-.overlay .shop__odds + h3 { margin-top: 12px; }
+/* 1行だけの短い欄なので、上下を詰める */
+.overlay .shop__oddsHead { margin: 14px 0 8px; }
+.overlay .shop__odds + h3 { margin-top: 14px; }
 .odds {
   display: flex;
   align-items: center;
@@ -2611,12 +2612,12 @@ kbd {
 
   /* レベルとボタンは縦に積む（横並びだと文字が折り返して読めない） */
   .shop__bar { grid-template-columns: 1fr; gap: 12px; }
-  .shop__odds { margin-top: 10px; }
-  .overlay .shop__odds + h3 { margin-top: 10px; }
   .odds { gap: 3px; font-size: 14px; }
   .odds .glyph { width: 16px; height: 16px; }
   .shop__buttons .btn { flex: 1 1 0; }
   .overlay h3 { margin: 18px 0 8px; font-size: 12px; }
+  .overlay .shop__oddsHead { margin: 12px 0 5px; }
+  .overlay .shop__odds + h3 { margin-top: 11px; }
 }
 /* ラウンドと所持金が3桁でも、360px 幅に収める */
 @media (max-width: 380px) {
