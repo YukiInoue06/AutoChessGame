@@ -252,10 +252,7 @@ const SKILLS = {
       const steps = Math.min(dc > 0 ? 7 - far : c, dr > 0 ? 7 - deep : r) + size / 2;
       const len = Math.max(0.9, steps * Math.SQRT2);
       const dir = new THREE.Vector3(dc, 0, dr).normalize();
-      // 床の絵は、画面と同じく右が -X
-      fx.stamp("ray", new THREE.Vector3(ground.x, 0.04, ground.z).addScaledVector(dir, len / 2), {
-        flat: true, tint, size: len, tall: 0.62, rot: Math.atan2(dir.z, -dir.x), life: 0.5, curve: "shrink", growX: () => 1,
-      });
+      fx.beam(ground, ground.clone().addScaledVector(dir, len), { tint, width: 0.62, life: 0.5 });
       for (let i = 1; i <= Math.min(4, steps); i++) {
         fx.after(i * 0.035, () => fx.stamp("spark", mid(ground).addScaledVector(dir, i * Math.SQRT2), { tint: GOLD, size: 0.42, life: 0.4, vel: new THREE.Vector3(0, 0.8, 0) }));
       }
@@ -266,14 +263,14 @@ const SKILLS = {
 
   /** 引きつけた相手の足元まで、壁の輪が広がる */
   rook(fx, { ground, tint }) {
-    fx.wave(ground, tint, { radius: 2.5, spikes: 0.1, life: 0.55 });
+    fx.wave(ground, tint, { reach: 2.5, spikes: 0.1, life: 0.55 });
     fx.sprout(ground, "rock3", { life: 0.6 });
     fx.stamp("angry", up(ground, 1.45), { tint: 0xff5a4a, size: 0.42, life: 0.7 });
     dust(fx, ground, 1.3);
   },
 
   queen(fx, { ground, tint }) {
-    fx.wave(ground, tint, { radius: 1.8, spikes: 0.22 });
+    fx.wave(ground, tint, { reach: 1.5, spikes: 0.22 });
     fx.stamp("nova", mid(ground), { tint, size: 2.1, life: 0.36, curve: "pop", hollow: true });
     fx.stamp("crown", up(ground, 1.05), { tint, size: 0.85, life: 0.7, vel: new THREE.Vector3(0, 0.7, 0) });
     fx.spray("star", mid(ground), { n: 10, tint: [tint, GOLD, 0xff9ad0], size: 0.4, speed: 2.6, up: 1.8, gravity: 4, life: 0.6, spin: 7 });
@@ -295,7 +292,7 @@ const SKILLS = {
   },
 
   paladin(fx, { ground, tint }) {
-    fx.wave(ground, tint, { radius: 1.8, life: 0.5 });
+    fx.wave(ground, tint, { reach: 1.5, life: 0.5 });
     fx.after(0.08, () => fx.wave(ground, GOLD, { radius: 1.4, life: 0.5 }));
     pillar(fx, ground, 0xbcd4ff);
   },
@@ -309,7 +306,7 @@ const SKILLS = {
   wizard(fx, { ground, tint }) {
     fx.mark("crack", ground, { size: 2.9, tint: 0xff7a2a, life: 0.95 });
     blast(fx, ground, { tint, size: 1.35 });
-    fx.wave(ground, tint, { radius: 2.9, spikes: 0.2, life: 0.55 });
+    fx.wave(ground, tint, { reach: 2.5, spikes: 0.2, life: 0.55 });
     fx.after(0.09, () => fx.wave(ground, 0xffc23c, { radius: 2.3, life: 0.5 }));
     fx.spray("flame", up(ground, 0.2), { n: 12, tint: [tint, 0xffb02e, 0xff5a2a], size: 0.46, from: 1.5, speed: 1.4, up: 1.5, life: 0.6 });
     fx.spray("rock", up(ground, 0.3), { n: 8, tint: [0x8a5a48, 0x6b3a2c], size: 0.26, speed: 2.8, up: 3.4, gravity: 9, drag: 0.4, life: 0.75, spin: 9 });
@@ -323,7 +320,7 @@ const SKILLS = {
   /** 真上から突き刺さる槍の光 */
   dragoon(fx, { ground, tint }) {
     fx.stamp("line", up(ground, 1.5), { tint, size: 3.6, tall: 0.75, life: 0.36, rot: Math.PI / 2, curve: "shrink", growX: () => 1 });
-    fx.wave(ground, tint, { radius: 1.8, spikes: 0.24, life: 0.48 });
+    fx.wave(ground, tint, { reach: 1.5, spikes: 0.24, life: 0.48 });
     fx.mark("crack", ground, { size: 1.9, tint, life: 0.8 });
     fx.sprout(ground, "rock3", { life: 0.55 });
     fx.stamp("nova", mid(ground), { tint, size: 1.5, life: 0.3, curve: "pop", hollow: true });
@@ -361,7 +358,7 @@ const SKILLS = {
   /** 3×3 に氷の柱が突き出て、砕ける */
   icemage(fx, { ground, tint }) {
     fx.sprout(ground, "ice3", { life: 0.75 });
-    fx.wave(ground, tint, { radius: 1.8, spikes: 0.2 });
+    fx.wave(ground, tint, { reach: 1.5, spikes: 0.2 });
     fx.spray("snow", up(ground, 0.5), { n: 4, tint, size: 0.36, from: 0.5, speed: 1, up: 1, life: 0.8, spin: 2 });
     fx.after(0.55, () => fx.spray("shard", up(ground, 0.4), { n: 9, tint: [tint, 0x7fd6ff], size: 0.32, from: 0.7, speed: 1.6, up: 1.8, gravity: 7, drag: 0.6, life: 0.5, spin: 8 }));
   },
@@ -381,7 +378,7 @@ const SKILLS = {
   },
 
   griffon(fx, { ground, tint }) {
-    fx.wave(ground, tint, { radius: 1.8, life: 0.5 });
+    fx.wave(ground, tint, { reach: 1.5, life: 0.5 });
     fx.spray("feather", mid(ground), { n: 9, tint: [tint, 0xfff3d0], size: 0.4, speed: 2, up: 2, gravity: 2.5, drag: 1.6, life: 0.85, spin: 3 });
     fx.spray("swirl", up(ground, 0.4), { n: 3, tint: 0xe6f4ff, size: 0.62, from: 0.5, speed: 1.2, up: 0.5, life: 0.5, spin: 6 });
     clawMarks(fx, mid(ground), WHITE, 1.3);
@@ -390,7 +387,7 @@ const SKILLS = {
   // ---- 魔族
   imp(fx, { ground, tint }) {
     blast(fx, ground, { tint, size: 0.85 });
-    fx.wave(ground, tint, { radius: 1.6, spikes: 0.22 });
+    fx.wave(ground, tint, { reach: 1.5, spikes: 0.22 });
   },
 
   succubus(fx, { ground, tint }) {
@@ -403,7 +400,7 @@ const SKILLS = {
   demonlord(fx, { ground, tint, view }) {
     fx.sprout(ground, "hell3", { life: 0.7 });
     fx.blade(up(ground, 0.55), view.yaw, "spin", tint, { size: 1.5, life: 0.34 });
-    fx.wave(ground, tint, { radius: 1.9, spikes: 0.26, life: 0.5 });
+    fx.wave(ground, tint, { reach: 1.5, spikes: 0.26, life: 0.5 });
     fx.mark("crack", ground, { size: 2.6, tint, life: 0.9 });
     fx.spray("flame", up(ground, 0.2), { n: 10, tint: [tint, 0x8c2aff], size: 0.52, from: 0.8, speed: 0.6, up: 2, life: 0.65 });
     fx.spray("bolt", mid(ground), { n: 3, tint: 0xd9a0ff, size: 0.6, from: 0.5, speed: 0.6, up: 0.6, life: 0.35 });
@@ -413,7 +410,7 @@ const SKILLS = {
   bossGolem(fx, { ground, tint }) {
     fx.mark("crack", ground, { size: 5.6, tint: 0xff7a2a, life: 1.1 });
     fx.sprout(ground, "rockRing", { life: 0.8 });
-    fx.wave(ground, tint, { radius: 3.2, spikes: 0.16, life: 0.55 });
+    fx.wave(ground, tint, { reach: 3, spikes: 0.16, life: 0.55 });
     fx.after(0.12, () => fx.wave(ground, 0xffd98a, { radius: 2.7, life: 0.55 }));
     dust(fx, ground, 2.4, 0.5);
     fx.spray("rock", up(ground, 0.3), { n: 14, tint: STONE, size: 0.34, from: 1.3, speed: 2.4, up: 3.6, gravity: 9, drag: 0.4, life: 0.8, spin: 9 });
@@ -427,7 +424,7 @@ function pillar(fx, ground, tint, { tall = 1.7, from = 0.44, n = 7 } = {}) {
     const a = Math.PI * (-0.12 + 1.24 * (i / (n - 1)));
     const h = tall * (0.6 + ((i * 0.618) % 1) * 0.6);
     fx.after((i % 3) * 0.03, () => {
-      v.set(ground.x + Math.cos(a) * from, h * 0.5, ground.z + Math.sin(a) * from);
+      v.set(ground.x + Math.cos(a) * from, h * 0.4, ground.z + Math.sin(a) * from);
       fx.stamp("line", v, { tint: i % 3 === 1 ? GOLD : tint, size: h, tall: 0.24, life: 0.5, rot: Math.PI / 2, vel: new THREE.Vector3(0, 1.1, 0), drag: 2, curve: "shrink", growX: (k) => Math.min(1, 0.3 + k * 4), near: 0 });
     });
   }
