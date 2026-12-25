@@ -230,6 +230,17 @@ html, body {
   text-shadow: 0 1px 2px #1d0c2c, 0 0 6px #1d0c2c;
 }
 
+/* 読み込みが済んで、触れてもらうのを待つ間 */
+.loading[data-state="ready"] { cursor: pointer; }
+.loading[data-state="ready"] .loading__bar { visibility: hidden; }
+.loading[data-state="ready"] .loading__label {
+  margin-top: -14px;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  animation: loadingCall 1.6s ease-in-out infinite;
+}
+@keyframes loadingCall { 50% { opacity: 0.45; } }
+
 /* 読み込めなかったとき。文字が読めるように、ゲーム中と同じ紺のパネルに載せる */
 .loading__error { display: none; }
 .loading[data-state="error"] .loading__error {
@@ -253,7 +264,7 @@ html, body {
 .loading[data-state="error"] .loading__pieces span::before { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .scenery__cloud, .loading__pieces svg, .loading__pieces span::before, .loading__track::after { animation: none; }
+  .scenery__cloud, .loading__pieces svg, .loading__pieces span::before, .loading__track::after, .loading .loading__label { animation: none; }
 }
 
 /* HUD はクリックを透過させ、子要素だけ受け取る */
