@@ -48,9 +48,9 @@ export function toonMaterial() {
 }
 
 /** 輪郭線。少しふくらませた裏面だけを、元の色を濃くして描く。太さは盤の画角（44°）に合わせてある */
-export function outlineMaterial(width = 0.0017) {
+export function outlineMaterial(width = 0.0017, shade = 0.16) {
   return new THREE.ShaderMaterial({
-    uniforms: { width: { value: width } },
+    uniforms: { width: { value: width }, shade: { value: shade } },
     side: THREE.BackSide,
     vertexColors: true,
     toneMapped: false,
@@ -73,9 +73,10 @@ export function outlineMaterial(width = 0.0017) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
+      uniform float shade;
       varying vec3 vInk;
       void main() {
-        gl_FragColor = vec4(vInk * 0.16 + vec3(0.012, 0.008, 0.02), 1.0);
+        gl_FragColor = vec4(vInk * shade + vec3(0.012, 0.008, 0.02), 1.0);
         #include <colorspace_fragment>
       }`,
   });

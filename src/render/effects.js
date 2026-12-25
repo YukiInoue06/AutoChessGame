@@ -2,9 +2,9 @@
  * 戦闘の演出を出す道具。斬撃・衝撃波・飛び道具・立ち上がる氷や岩・ダメージ数値など。
  * どの攻撃にどれを使うかは attackEffects.js に書く。
  *
- * 絵柄はキャラクターと揃えて、濃い紺の縁取りと、くっきり分かれた塗りだけで描く。
- * 光を足す描き方は、白い床の上で見えなくなるので使わない。
- * 消えるときも薄くはせず、細くなるか、しぼむか、内側から抜ける。
+ * 絵柄はキャラクターと揃えて、細い縁取りと、くっきり分かれた塗りだけで描く。
+ * 縁は、塗りの色を暗くした色にする。光を足す描き方は、白い床の上で見えなくなるので使わない。
+ * 消えるときは、細くなるか、しぼむか、内側から抜けながら、最後だけ薄れる。
  *
  * すべて生成 → 寿命が来たら自動で片付く。
  */
@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { worldOf } from "./scene.js";
 import { Sculpt, plate, ball, rbox, cyl, cone, gem } from "./sculpt.js";
 import { toonMaterial, outlineMaterial } from "./toon.js";
-import { Stamps, INK, GOLD } from "./stamps.js";
+import { Stamps, INK, GOLD, LINE_OF } from "./stamps.js";
 
 /**
  * 演出の大きさ。ここを変えると、絵・斬撃・立体・散らばり方がまとめて大きく（小さく）なる。
@@ -73,21 +73,22 @@ const keep = (geo) => {
   return geo;
 };
 
-/** 縁の紺 → 色 → 白 の帯。edge は縁からの距離、mid は帯の幅（どちらも盤の1マスが1） */
+/** 縁 → 色 → 白 の帯。edge は縁からの距離、mid は帯の幅（どちらも盤の1マスが1） */
 const BANDS = `
   uniform float t;
   uniform vec3 tint;
-  uniform vec3 ink;
+  ${LINE_OF}
   vec3 bands(float edge, float mid) {
     float w = fwidth(edge) + 0.0005;
-    float line = min(0.026, mid * 0.3);
-    vec3 c = mix(ink, tint, smoothstep(line - w, line + w, edge));
+    float line = min(0.014, mid * 0.22);
+    vec3 c = mix(lineOf(tint), tint, smoothstep(line - w, line + w, edge));
     return mix(c, mix(tint, vec3(1.0), 0.88), smoothstep(mid * 0.62 - w, mid * 0.62 + w, edge));
-  }`;
+  }
+  float leave() { return 1.0 - smoothstep(0.6, 1.0, t); }`;
 
 const bandMaterial = (vertexShader, fragmentShader, uniforms) =>
   new THREE.ShaderMaterial({
-    uniforms: { t: { value: 0 }, tint: { value: new THREE.Color() }, ink: { value: new THREE.Color(INK) }, ...uniforms },
+    uniforms: { t: { value: 0 }, tint: { value: new THREE.Color() }, ...uniforms },
     vertexShader,
     fragmentShader: `${BANDS}\n${fragmentShader}`,
     transparent: true,
@@ -117,7 +118,7 @@ const bladeMaterial = (thick) => {
        float wide = pow(s, 0.65) * sqrt(max(0.0, 1.0 - pow(s, 7.0))) * (1.0 - t * 0.35);
        float d = 1.0 - vUv.y;
        if (d > wide) discard;
-       gl_FragColor = vec4(bands(min(d, wide - d) * thick, wide * thick * 0.5), 1.0);
+       gl_FragColor = vec4(bands(min(d, wide - d) * thick, wide * thick * 0.5), leave());
        #include <colorspace_fragment>
      }`,
     { thick: { value: thick } },
@@ -146,7 +147,7 @@ const waveMaterial = (radius, spikes) =>
        float wide = min(outer * 0.5, 0.24 / radius) * pow(1.0 - t, 0.7);
        float d = outer - length(vAt);
        if (d < 0.0 || d > wide) discard;
-       gl_FragColor = vec4(bands(min(d, wide - d) * radius, wide * radius * 0.5), 1.0);
+       gl_FragColor = vec4(bands(min(d, wide - d) * radius, wide * radius * 0.5), leave());
        #include <colorspace_fragment>
      }`,
     { radius: { value: radius }, spikes: { value: spikes } },
@@ -224,7 +225,7 @@ function spikes(s, { n, from, to, tall, wide, colors, sides, glow = 0 }) {
     const w = wide * (0.75 + ((i * 0.27) % 1) * 0.5);
     const at = [Math.sin(a) * r, 0, Math.cos(a) * r];
     s.add(shard(w, h, sides), "root", colors[i % colors.length], at, { rot: [Math.cos(a) * lean, a, -Math.sin(a) * lean], glow });
-    s.add(cyl(w + 0.035, w + 0.035, 0.02, sides), "root", INK, at, { rot: [0, a, 0], line: false }); // 床との境目の縁
+    s.add(cyl(w + 0.02, w + 0.02, 0.02, sides), "root", new THREE.Color(colors[i % colors.length]).multiplyScalar(0.3), at, { rot: [0, a, 0], line: false }); // 床との境目の縁
   }
 }
 
@@ -330,7 +331,7 @@ export class Effects {
     this.stamps = new Stamps();
     layer.add(this.stamps.mesh);
     this.paint = toonMaterial();
-    this.outline = outlineMaterial(0.0034); // 判子の縁に合わせて、体の線より太くする
+    this.outline = outlineMaterial(0.002, 0.34); // 判子の縁に合わせて、塗りの色を残した線にする
     this.waveGeo = keep(new THREE.PlaneGeometry(2, 2));
   }
 
@@ -516,7 +517,7 @@ export class Effects {
     body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back);
     body.position.copy(from);
     const rot = this._seen(at, from).rot - Math.PI / 2; // 炎の傾きは、画面で見える落ち方に合わせる
-    const riders = tail.map(([art, d, opts]) => [this.stamp(art, from, { life: seconds, curve: "hold", rot, ...opts }), back.clone().multiplyScalar(d * SIZE)]);
+    const riders = tail.map(([art, d, opts]) => [this.stamp(art, from, { life: seconds, curve: "hold", fade: 0, rot, ...opts }), back.clone().multiplyScalar(d * SIZE)]);
     this._put(body, "drop", seconds, { from, to: at.clone(), trail, trailIn: 0, riders });
   }
 
@@ -635,18 +636,24 @@ export class Effects {
       if (!o.isMesh && !o.isSprite) return;
       // 形と、立体の素材は使い回す
       if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose();
-      if (o.material !== this.paint && o.material !== this.outline) o.material.dispose();
+      if (o.material !== this.paint && o.material !== this.outline && !o.material.userData.keep) o.material.dispose();
     });
   }
 
-  /** 戦闘で使う素材と形を一通り出しておく。起動時に描いておけば、最初の一撃で引っかからない */
+  /**
+   * 戦闘で使う素材と形を一通り出しておく。起動時に描いておけば、最初の一撃で引っかからない。
+   * 同じ素材を使うものが1つもなくなると、用意したシェーダーまで片付いて次の一撃で作り直しになるので、
+   * ここで出した素材は捨てずに持ち続ける。
+   */
   rehearse() {
     const p = new THREE.Vector3(0, 0.5, 0);
     this.blade(p, 0, "cut", 0xffffff);
     this.wave(p, 0xffffff);
     this.shoot(p, new THREE.Vector3(0, 0.5, 1), "fire", 0xff8a3c);
+    this.floatingText(p, "0", "#ffffff");
     this.stamp("burst", p, { size: 0.5, life: 9 });
     this.stamps.update(0.01);
+    for (const { obj } of this.items) obj.traverse((o) => o.material && (o.material.userData.keep = true));
   }
 
   /** ラウンドをまたぐ時の後始末 */
