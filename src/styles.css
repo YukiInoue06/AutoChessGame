@@ -2468,16 +2468,6 @@ kbd {
   .inspector__move { display: none; }
   .inspector[data-expanded="true"] .inspector__skillText { display: block; font-size: 11px; }
   .inspector[data-expanded="true"] .inspector__move { display: block; }
-  .inspector::after {
-    content: "タップで詳細";
-    display: block;
-    margin-top: 5px;
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    color: var(--muted);
-    text-align: right;
-  }
-  .inspector[data-expanded="true"]::after { content: "タップで閉じる"; }
 }
 /*
  * 縦画面と、縦長のタブレット。
